@@ -1068,7 +1068,84 @@ def gen_brute():
     ], deaths, seed=120)
 
 
+# ----------------------------------------------------------------------------------------------
+# Music - one slow, seamlessly looping dark piece per level (additive synthesis, no samples)
+# ----------------------------------------------------------------------------------------------
+def _midi(n):
+    return 440.0 * 2 ** ((n - 69) / 12.0)
+
+
+def _voice(f, d, harm, vib=0.004, vib_hz=4.5, attack=1.5, release=2.0, phase=0.0):
+    """One sustained tone: harmonics [(multiple, amp)], soft attack/release, gentle vibrato."""
+    t = tt(d)
+    v = 1 + vib * np.sin(2 * np.pi * vib_hz * t + phase)
+    ph = 2 * np.pi * f * np.cumsum(v) / SR
+    x = sum(a * np.sin(k * ph + phase * k) for k, a in harm)
+    e = np.minimum(1, t / attack) * np.minimum(1, (d - t) / release)
+    return x * np.clip(e, 0, 1)
+
+
+def _bell(f, d=6.0):
+    t = tt(d)
+    parts = [(0.5, 0.6, 2.2), (1.0, 1.0, 1.6), (1.19, 0.5, 1.0), (1.5, 0.35, 0.8), (2.0, 0.4, 0.6), (2.74, 0.2, 0.35)]
+    return sum(a * np.sin(2 * np.pi * f * k * t) * env(t, 0.004, dec) for k, a, dec in parts)
+
+
+def _music(name, length, chords, harm, root_oct, bell_notes, bell_every, rng, wind=0.15, pulse=None):
+    """chords: list of MIDI-note tuples, each lasting length/len(chords) seconds."""
+    tail = 6.0
+    buf = np.zeros(int(SR * (length + tail)))
+
+    def add(x, at):
+        i = int(SR * at)
+        buf[i:i + len(x)] += x[:len(buf) - i]
+
+    step = length / len(chords)
+    for ci, ch in enumerate(chords):
+        for vi, n in enumerate(ch):
+            for det in (-0.0025, 0.0025):     # two slightly detuned voices per note = choir width
+                add(_voice(_midi(n) * (1 + det), step + 2.5, harm, phase=rng.uniform(0, 6.28),
+                           vib_hz=rng.uniform(3.8, 5.2)) * (0.9 if vi == 0 else 0.55), ci * step)
+        add(_voice(_midi(ch[0] - 12 * root_oct), step + 2.5, [(1, 1.0), (2, 0.3)], vib=0.0) * 0.9, ci * step)
+    for i in range(int(length // bell_every)):
+        add(_bell(_midi(bell_notes[i % len(bell_notes)])) * 0.7, i * bell_every + 0.5)
+    if pulse:                                 # slow heartbeat drum: (interval, midi)
+        every, n = pulse
+        for i in range(int(length // every)):
+            t = tt(0.6)
+            add(np.sin(2 * np.pi * _midi(n) * t * np.exp(-t * 3)) * env(t, 0.003, 0.18) * 0.9, i * every)
+    n = int(SR * length)
+    loop = buf[:n].copy()
+    loop[:len(buf) - n] += buf[n:]            # wrap the overhang round: seamless loop
+    if wind:
+        w = rng.normal(0, 1, n)
+        w = np.convolve(np.concatenate([w[-63:], w]), np.ones(64) / 64, mode="valid")  # circular: loops cleanly
+        w *= 0.6 + 0.4 * np.sin(2 * np.pi * np.arange(n) / n * 3)
+        loop += w / np.abs(w).max() * np.abs(loop).max() * wind
+    save_wav(name, loop)
+
+
+def gen_music():
+    rng = np.random.default_rng(77)
+    choir = [(1, 1.0), (2, 0.45), (3, 0.25), (4, 0.12), (5, 0.08), (6, 0.04)]
+    organ = [(1, 1.0), (2, 0.7), (3, 0.5), (4, 0.35), (6, 0.2), (8, 0.15)]
+    glass = [(1, 1.0), (2, 0.15), (3, 0.3), (5, 0.12)]
+    # The Ashgate: D minor, choir. Dm - Bb - Gm - A
+    _music("music1.wav", 32.0, [(50, 57, 62, 65), (46, 53, 58, 62), (43, 50, 55, 58), (45, 52, 57, 61)],
+           choir, 1, [38, 38, 41, 37], 8.0, rng)
+    # The Cinder Abbey: E phrygian, organ and tolling bells. Em - F - Em - Dm - C - F
+    _music("music2.wav", 36.0, [(52, 59, 64, 67), (53, 60, 65, 69), (52, 59, 64, 67), (50, 57, 62, 65),
+                                (48, 55, 60, 64), (53, 60, 65, 69)], organ, 1, [40, 40, 45], 6.0, rng, wind=0.08)
+    # The Hollow Spire: C# minor, thin and cold, with a slow heartbeat. C#m - A - F#m - G#sus
+    _music("music3.wav", 32.0, [(49, 61, 64, 68), (45, 61, 64, 69), (42, 57, 61, 66), (44, 56, 61, 63)],
+           glass, 1, [73, 68, 71, 66], 4.0, rng, wind=0.22, pulse=(2.0, 33))
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["music"]:
+        gen_music()
+        print("music generated")
+        sys.exit()
     dl = sys.argv[1] if len(sys.argv) > 1 else None
     if dl:
         gen_textures(dl)
@@ -1083,4 +1160,5 @@ if __name__ == "__main__":
     gen_extras()
     gen_sounds()
     gen_sounds2()
+    gen_music()
     print("assets generated")

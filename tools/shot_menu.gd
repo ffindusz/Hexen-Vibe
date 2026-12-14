@@ -2,6 +2,7 @@ extends SceneTree
 ## Renders the pause menu to a PNG: godot --path . -s tools/shot_menu.gd -- <out.png>
 
 func _initialize() -> void:
+	Game.save_path = "user://shot_save.cfg"  # leave the real save alone
 	root.add_child(load("res://scenes/main.tscn").instantiate())
 	_run.call_deferred()
 

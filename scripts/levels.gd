@@ -11,6 +11,7 @@ const LIST := [
 		"title": "THE ASHGATE",
 		"subtitle": "Find a way through the sealed gate",
 		"end": "THE ASHGATE IS BEHIND YOU",
+		"music": "music1",
 		"regions": [
 			{"cell": Vector2i(10, 30), "outdoor": true},
 			{"cell": Vector2i(30, 26), "ceil": 6.0, "tex": "ceil_stone"},
@@ -25,6 +26,7 @@ const LIST := [
 		"title": "THE CINDER ABBEY",
 		"subtitle": "Its bells have not rung in a hundred years",
 		"end": "THE ABBEY FALLS SILENT",
+		"music": "music2",
 		"regions": [
 			{"cell": Vector2i(25, 37), "outdoor": true},
 			{"cell": Vector2i(25, 22), "ceil": 7.5, "tex": "ceil_stone"},

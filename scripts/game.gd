@@ -7,6 +7,10 @@ static var inst: Game
 static var level_index := 0
 static var carry: Dictionary = {}
 static var _level_arg_used := false
+## Campaign progress: the level reached and what the player carried into it. Rewritten on entering
+## each level, read once on launch so the game resumes there. The test points this elsewhere.
+static var save_path := "user://save.cfg"
+static var _save_loaded := false
 
 const SOUNDS := [
 	"swing", "hit", "hitwall", "cast", "explode", "ghoul_sight", "ghoul_pain", "ghoul_death",
@@ -23,6 +27,7 @@ var level: Level
 var player: Player
 var hud: Hud
 var pause_menu: PauseMenu
+var music: AudioStreamPlayer
 var kills := 0
 var total_enemies := 0
 var secrets := 0
@@ -43,9 +48,7 @@ func _ready() -> void:
 	_setup_input()
 	for n in SOUNDS:
 		sounds[n] = load("res://assets/sounds/%s.wav" % n)
-	var amb: AudioStreamWAV = sounds["ambient"]
-	amb.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	amb.loop_end = amb.data.size() / 2
+	var amb := _looped(sounds["ambient"])
 
 	var win_h := get_viewport().get_visible_rect().size.y
 	container = SubViewportContainer.new()
@@ -61,8 +64,10 @@ func _ready() -> void:
 	viewport.positional_shadow_atlas_size = 4096
 	container.add_child(viewport)
 
+	_load_save()
 	_parse_level_arg()
 	info = Levels.LIST[level_index]
+	_write_save()
 
 	world = Node3D.new()
 	world.name = "World"
@@ -87,10 +92,15 @@ func _ready() -> void:
 	total_enemies = get_tree().get_nodes_in_group("enemies").size()
 	total_secrets = get_tree().get_nodes_in_group("secrets").size()
 
-	var music := AudioStreamPlayer.new()
-	music.stream = amb
-	music.volume_db = -14.0
+	var wind := AudioStreamPlayer.new()
+	wind.stream = amb
+	wind.volume_db = -18.0
+	add_child(wind)
+	wind.play()
+	music = AudioStreamPlayer.new()
+	music.stream = _looped(load("res://assets/sounds/%s.wav" % info.get("music", "music1")))
 	add_child(music)
+	apply_music_volume()
 	music.play()
 
 	_parse_args()
@@ -155,6 +165,30 @@ func _setup_environment() -> void:
 	moon.shadow_enabled = true
 	moon.rotation_degrees = Vector3(-55, -35, 0)
 	world.add_child(moon)
+
+
+static func _load_save() -> void:
+	if _save_loaded:
+		return
+	_save_loaded = true
+	var cf := ConfigFile.new()
+	if cf.load(save_path) == OK:
+		level_index = clampi(cf.get_value("campaign", "level", 0), 0, Levels.LIST.size() - 1)
+		carry = cf.get_value("campaign", "carry", {})
+
+
+static func _write_save() -> void:
+	var cf := ConfigFile.new()
+	cf.set_value("campaign", "level", level_index)
+	cf.set_value("campaign", "carry", carry)
+	cf.save(save_path)
+
+
+## Forgets all progress and starts again from the first level (the caller reloads the scene).
+static func new_campaign() -> void:
+	level_index = 0
+	carry = {}
+	DirAccess.remove_absolute(save_path)
 
 
 ## --level=N (1-based) jumps straight to a level; only honoured on the first load.
@@ -224,6 +258,16 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 # --------------------------------------------------------------------------------------------
+static func _looped(s: AudioStreamWAV) -> AudioStreamWAV:
+	s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	s.loop_end = roundi(s.get_length() * s.mix_rate)  # frames; data may be QOA-compressed
+	return s
+
+
+func apply_music_volume() -> void:
+	music.volume_db = linear_to_db(maxf(Settings.music_volume, 0.0001)) - 8.0
+
+
 func play_sound(sname: String, pos: Variant = null, volume_db := 0.0, pitch_rand := 0.08) -> void:
 	if not sounds.has(sname):
 		return

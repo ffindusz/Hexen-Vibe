@@ -1,10 +1,11 @@
 class_name PauseMenu
 extends CanvasLayer
-## Esc menu: resume, mouse sensitivity, invert Y, field of view, restart, quit.
+## Esc menu: resume, mouse sensitivity, invert Y, field of view, music volume, restart, new campaign, quit.
 
 var root: Control
 var sens_lbl: Label
 var fov_lbl: Label
+var music_lbl: Label
 
 
 func _ready() -> void:
@@ -90,7 +91,20 @@ func _ready() -> void:
 		_refresh())
 	box.add_child(fov)
 
-	for spec in [["Resume", close], ["Restart level", _restart], ["Quit", _quit]]:
+	music_lbl = Label.new()
+	box.add_child(music_lbl)
+	var mus := HSlider.new()
+	mus.min_value = 0.0
+	mus.max_value = 1.0
+	mus.step = 0.05
+	mus.value = Settings.music_volume
+	mus.value_changed.connect(func(v: float) -> void:
+		Settings.music_volume = v
+		Game.inst.apply_music_volume()
+		_refresh())
+	box.add_child(mus)
+
+	for spec in [["Resume", close], ["Restart level", _restart], ["New campaign", _new_campaign], ["Quit", _quit]]:
 		var b := Button.new()
 		b.text = spec[0]
 		b.pressed.connect(spec[1])
@@ -101,6 +115,7 @@ func _ready() -> void:
 func _refresh() -> void:
 	sens_lbl.text = "Mouse sensitivity: %.2f" % Settings.sensitivity
 	fov_lbl.text = "Field of view: %d" % int(Settings.fov)
+	music_lbl.text = "Music volume: %d%%" % roundi(Settings.music_volume * 100)
 
 
 func is_open() -> bool:
@@ -124,6 +139,11 @@ func _restart() -> void:
 	Settings.save_settings()
 	get_tree().paused = false
 	get_tree().reload_current_scene()
+
+
+func _new_campaign() -> void:
+	Game.new_campaign()
+	_restart()
 
 
 func _quit() -> void:

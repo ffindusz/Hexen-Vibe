@@ -1,7 +1,12 @@
 extends SceneTree
 ## Headless smoke test of the level progression: godot --headless --path . -s tools/test_flow.gd
 
+const SAVE := "user://test_save.cfg"
+
+
 func _initialize() -> void:
+	Game.save_path = SAVE  # never touch the player's real save
+	DirAccess.remove_absolute(SAVE)
 	root.add_child(load("res://scenes/main.tscn").instantiate())
 	_run.call_deferred()
 
@@ -102,6 +107,14 @@ func _run() -> void:
 	_check(g.state == "won", "portal completes the level")
 	_check(g.has_next_level(), "level 1 leads to another level")
 	await _level2(g)
+	await _finish()
+
+
+## Frees the game and lets its sound players stop before quitting, so nothing leaks at exit.
+func _finish() -> void:
+	if is_instance_valid(Game.inst):
+		Game.inst.queue_free()
+	await _wait(5)
 	quit()
 
 
@@ -158,3 +171,11 @@ func _level2(g1: Game) -> void:
 	_check(g.state == "won" and not g.has_next_level(), "abbey portal ends the campaign")
 	g.advance()
 	_check(Game.level_index == 0 and Game.carry.is_empty(), "finishing the campaign starts over")
+	# the save still holds level 2 (the scene was not reloaded): a fresh launch resumes there
+	Game._save_loaded = false
+	Game._load_save()
+	_check(Game.level_index == 1 and Game.carry.get("has_staff", false), "a new launch resumes at the saved level")
+	Game.new_campaign()
+	_check(Game.level_index == 0 and not FileAccess.file_exists(SAVE), "new campaign wipes the save")
+	var music_ok := g.music.playing and (g.music.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD
+	_check(music_ok and (g.music.stream as AudioStreamWAV).resource_path.ends_with("music2.wav"), "level 2 plays its own looping music")

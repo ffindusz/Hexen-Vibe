@@ -14,15 +14,6 @@ const FLOOR_TEX := {".": "floor_stone", ",": "floor_cobble", "_": "floor_wood", 
 const FLOOR_CHARS := ".,_~"
 const DOOR_CHARS := "DLGZ"  # Z = secret wall
 
-## Region settings, picked by a representative cell. Unlisted regions get 4m stone ceilings.
-const REGIONS := [
-	{"cell": Vector2i(10, 30), "outdoor": true},
-	{"cell": Vector2i(30, 26), "ceil": 6.0, "tex": "ceil_stone"},
-	{"cell": Vector2i(30, 10), "ceil": 5.0, "tex": "ceil_stone"},
-	{"cell": Vector2i(42, 26), "ceil": 4.5, "tex": "ceil_wood"},
-	{"cell": Vector2i(10, 12), "ceil": 7.0, "tex": "ceil_stone"},
-]
-
 const DIRS := [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]
 
 var w := 0
@@ -31,6 +22,7 @@ var cells: Array[String] = []        # one char per cell: wall / floor / door
 var floor_char := PackedStringArray()
 var region := PackedInt32Array()
 var region_props := {}
+var regions: Array = []           ## per-level region settings (see Levels)
 var doors := {}                       # Vector2i -> Door
 var flow := PackedInt32Array()
 var player_spawn := Vector3.ZERO
@@ -187,7 +179,7 @@ func _find_regions() -> void:
 					region[idx(n)] = next_id
 					stack.append(n)
 			next_id += 1
-	for r in REGIONS:
+	for r in regions:
 		var id := region[idx(r.cell)]
 		region_props[id] = r
 

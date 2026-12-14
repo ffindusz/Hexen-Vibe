@@ -100,4 +100,61 @@ func _run() -> void:
 	p.global_position = lv.cell_center(Vector2i(10, 9)) + Vector3(0, 0.3, 0)
 	await _wait(20)
 	_check(g.state == "won", "portal completes the level")
+	_check(g.has_next_level(), "level 1 leads to another level")
+	await _level2(g)
 	quit()
+
+
+## Advances the campaign the way the end screen does, rebuilds the game and plays level 2.
+func _level2(g1: Game) -> void:
+	var hp := g1.player.health
+	g1.advance()
+	g1.queue_free()
+	await _wait(2)
+	root.add_child(load("res://scenes/main.tscn").instantiate())
+	await _wait(10)
+	var g: Game = Game.inst
+	var p: Player = g.player
+	var lv: Level = g.level
+	p.god = true
+	_check(Game.level_index == 1 and g.info.title == "THE CINDER ABBEY", "second level loads")
+	_check(p.has_staff and is_equal_approx(p.health, hp) and not p.has_key, "staff and health carry over, key does not")
+	var counts := {}
+	for e in get_nodes_in_group("enemies"):
+		counts[e.kind] = counts.get(e.kind, 0) + 1
+		e.queue_free()
+	print("level 2 enemies: ", counts)
+	_check(counts.size() == 6, "level 2 has every enemy type")
+	await _wait(2)
+	var locked: Door = lv.doors[Vector2i(36, 20)]
+	locked.use(p)
+	await _wait(5)
+	_check(not locked.is_open, "undercroft door stays shut without key")
+	lv.doors[Vector2i(14, 20)].use(p)
+	await _wait(60)
+	_check(lv.doors[Vector2i(14, 20)].is_open, "scriptorium door opens")
+	p.global_position = lv.cell_center(Vector2i(3, 16)) + Vector3(0, 0.3, 0)
+	await _wait(20)
+	_check(p.has_key, "picked up the abbey's iron key")
+	locked.use(p)
+	await _wait(60)
+	_check(locked.is_open, "undercroft door opens with key")
+	var gate: Door = lv.doors[Vector2i(25, 12)]
+	for c in lv.get_children():
+		if c is Lever:
+			c.use(p)
+	await _wait(60)
+	_check(gate.is_open, "undercroft lever raises the sanctum gate")
+	_check(g.total_secrets == 3, "level 2 has 3 secrets (found %d)" % g.total_secrets)
+	for z in [Vector2i(15, 35), Vector2i(8, 14), Vector2i(48, 27)]:
+		lv.doors[z].use(p)
+	await _wait(80)
+	for c in [Vector2i(12, 35), Vector2i(8, 12), Vector2i(50, 27)]:
+		p.global_position = lv.cell_center(c) + Vector3(0, 0.3, 0)
+		await _wait(15)
+	_check(g.secrets == 3, "all level 2 secrets counted (%d)" % g.secrets)
+	p.global_position = lv.cell_center(Vector2i(25, 4)) + Vector3(0, 0.3, 0)
+	await _wait(20)
+	_check(g.state == "won" and not g.has_next_level(), "abbey portal ends the campaign")
+	g.advance()
+	_check(Game.level_index == 0 and Game.carry.is_empty(), "finishing the campaign starts over")

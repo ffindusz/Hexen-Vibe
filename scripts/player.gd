@@ -287,6 +287,19 @@ func give(kind: String) -> bool:
 	return true
 
 
+## What carries over to the next level (the key does not: every level has its own lock).
+func snapshot() -> Dictionary:
+	return {"health": health, "mana": mana, "has_staff": has_staff, "weapon": weapon}
+
+
+func restore(d: Dictionary) -> void:
+	health = d.get("health", health)
+	mana = d.get("mana", mana)
+	has_staff = d.get("has_staff", has_staff)
+	weapon = d.get("weapon", 1 if has_staff else 0)
+	_update_hud()
+
+
 func _update_hud() -> void:
 	if Game.inst and Game.inst.hud:
 		Game.inst.hud.set_stats(int(ceil(health)), mana, has_key, ["IRON MACE", "EMBER STAFF"][weapon])

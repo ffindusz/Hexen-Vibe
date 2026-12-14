@@ -3,6 +3,10 @@ extends Node
 ## Root of the game: sets up the low-res 3D viewport, the world, the HUD, input and sound.
 
 static var inst: Game
+## Survive scene reloads: which level is being played, and what the player had when entering it.
+static var level_index := 0
+static var carry: Dictionary = {}
+static var _level_arg_used := false
 
 const SOUNDS := [
 	"swing", "hit", "hitwall", "cast", "explode", "ghoul_sight", "ghoul_pain", "ghoul_death",
@@ -25,6 +29,7 @@ var secrets := 0
 var total_secrets := 0
 var play_time := 0.0
 var state := "play"  # play | dead | won
+var info: Dictionary   # entry of Levels.LIST being played
 
 # debug / screenshot support: godot --path . -- --shot=C:/out.png [--frames=90] [--at=x,z,yaw_deg]
 var _shot_path := ""
@@ -56,6 +61,9 @@ func _ready() -> void:
 	viewport.positional_shadow_atlas_size = 4096
 	container.add_child(viewport)
 
+	_parse_level_arg()
+	info = Levels.LIST[level_index]
+
 	world = Node3D.new()
 	world.name = "World"
 	viewport.add_child(world)
@@ -68,12 +76,14 @@ func _ready() -> void:
 
 	level = Level.new()
 	world.add_child(level)
-	level.build("res://levels/level1.txt")
+	level.regions = info.regions
+	level.build(info.file)
 
 	player = Player.new()
 	world.add_child(player)
 	player.global_position = level.player_spawn
 	player.yaw = 0.0  # face north (towards -Z)
+	player.restore(carry if not carry.is_empty() else info.start)
 	total_enemies = get_tree().get_nodes_in_group("enemies").size()
 	total_secrets = get_tree().get_nodes_in_group("secrets").size()
 
@@ -86,8 +96,9 @@ func _ready() -> void:
 	_parse_args()
 	if _shot_path == "":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	hud.show_title("THE ASHGATE", "Find a way through the sealed gate")
-	hud.message("WASD move - Mouse look - LMB attack - E use - 1/2 weapons", 6.0)
+	hud.show_title(info.title, info.subtitle)
+	if level_index == 0:
+		hud.message("WASD move - Mouse look - LMB attack - E use - 1/2 weapons", 6.0)
 
 
 func _setup_input() -> void:
@@ -130,16 +141,30 @@ func _setup_environment() -> void:
 	env.glow_enabled = true
 	env.glow_intensity = 0.7
 	env.glow_hdr_threshold = 0.9
+	var o: Dictionary = info.get("env", {})
+	env.fog_light_color = o.get("fog", env.fog_light_color)
+	env.fog_density = o.get("fog_density", env.fog_density)
+	env.ambient_light_color = o.get("ambient", env.ambient_light_color)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	world.add_child(we)
 
 	var moon := DirectionalLight3D.new()
-	moon.light_color = Color(0.6, 0.65, 0.95)
+	moon.light_color = o.get("moon", Color(0.6, 0.65, 0.95))
 	moon.light_energy = 1.1
 	moon.shadow_enabled = true
 	moon.rotation_degrees = Vector3(-55, -35, 0)
 	world.add_child(moon)
+
+
+## --level=N (1-based) jumps straight to a level; only honoured on the first load.
+func _parse_level_arg() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--level=") and not _level_arg_used:
+			_level_arg_used = true
+			level_index = clampi(int(a.substr(8)) - 1, 0, Levels.LIST.size() - 1)
+			carry = {}
+
 
 
 func _parse_args() -> void:
@@ -187,6 +212,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if state != "play":
 		if event.is_action_pressed("attack") or event.is_action_pressed("restart") or event.is_action_pressed("use"):
+			if state == "won":
+				advance()
 			get_tree().reload_current_scene()
 		return
 	if event.is_action_pressed("restart"):
@@ -243,6 +270,23 @@ func on_level_complete() -> void:
 	state = "won"
 	play_sound("portal")
 	var t := int(play_time)
-	hud.show_center("THE ASHGATE IS BEHIND YOU",
-		"Foes slain %d / %d     Secrets %d / %d     Time %d:%02d\n\nClick to play again" % [kills, total_enemies, secrets, total_secrets, t / 60, t % 60])
+	var next := "Click to enter %s" % Levels.LIST[level_index + 1].title if has_next_level() \
+		else "Your vigil is over.\n\nClick to play again"
+	hud.show_center(info.end,
+		"Foes slain %d / %d     Secrets %d / %d     Time %d:%02d\n\n%s" % [kills, total_enemies, secrets, total_secrets, t / 60, t % 60, next])
 	player.frozen = true
+
+
+func has_next_level() -> bool:
+	return level_index + 1 < Levels.LIST.size()
+
+
+## Moves the campaign on after a won level (the caller reloads the scene). The player keeps
+## health, mana and weapons; after the last level everything starts over.
+func advance() -> void:
+	if has_next_level():
+		level_index += 1
+		carry = player.snapshot()
+	else:
+		level_index = 0
+		carry = {}

@@ -9,6 +9,8 @@ enum { IDLE, CHASE, ATTACK, PAIN, DEAD }
 ## melee: can hit when closer than "range".  proj: ranged projectile kind ("" = none).
 ## keep: ranged-only monsters back off when nearer than this.  lunge: pounces at the player.
 ## burst: explodes on death or when its melee attack lands, hurting everything around (monsters too).
+## boss: shown on the HUD bar, three phases by health. slam: melee hits an area in front of it.
+## volley: projectiles per ranged attack, fanned out. summon: minion kinds it raises from phase 2.
 const TYPES := {
 	"ghoul": {
 		"tex": "ghoul", "px": 0.03, "hp": 60.0, "speed": 3.8, "melee": true, "range": 1.9,
@@ -50,6 +52,15 @@ const TYPES := {
 		"sight": "bloater_sight", "pain": "ghoul_pain", "death": "bloater_death", "pain_chance": 0.35,
 		"burst": {"radius": 3.5, "dmg": 48.0},
 	},
+	"king": {
+		"tex": "king", "px": 0.034, "hp": 1800.0, "speed": 2.5, "melee": true, "range": 3.6,
+		"proj": "kingfire", "proj_speed": 17.0, "shoot_range": 34.0, "shoot_snd": "cast", "shoot_chance": 0.04,
+		"pdmg": Vector2(10, 16), "cool": Vector2(1.6, 2.6), "volley": 3,
+		"dmg": Vector2(26, 34), "atk_time": 1.15, "hit_at": 0.65, "radius": 1.1, "height": 4.4,
+		"sight": "king_sight", "pain": "king_pain", "death": "king_death", "pain_chance": 0.05, "heavy": true,
+		"boss": true, "name": "THE CINDER KING", "slam": {"radius": 3.8, "reach": 2.2},
+		"summon": ["ghoul", "spider"],
+	},
 }
 
 var kind := "ghoul"
@@ -69,6 +80,9 @@ var anim := 0              # column in the sheet
 var facing := 0.0          # yaw the monster looks along: forward = (sin, 0, cos)
 var _sees_now := false
 var _burst_done := false
+var phase := 1             # bosses: 1 above 60% health, 2 below, 3 (enraged) below 25%
+var _summon_t := 4.0
+var minions: Array[Enemy] = []
 
 
 func _ready() -> void:
@@ -94,6 +108,13 @@ func _ready() -> void:
 	sprite.position.y = fh * cfg.px * 0.5 - 0.06
 	add_child(sprite)
 	_hover_phase = randf() * TAU
+	if cfg.get("boss", false):  # the boss carries his own ember glow, so he reads from across the hall
+		var glow := OmniLight3D.new()
+		glow.light_color = Color(1.0, 0.5, 0.2)
+		glow.light_energy = 2.2
+		glow.omni_range = 9.0
+		glow.position = Vector3(0, cfg.height * 0.6, 0.8)
+		add_child(glow)
 	_think_t = randf() * 0.3
 	facing = randi_range(0, 7) * PI / 4.0
 
@@ -121,6 +142,11 @@ func _physics_process(delta: float) -> void:
 					_alert()
 		CHASE:
 			anim = int(_anim_t * (6.0 if kind == "spider" else 4.0)) % 2
+			if phase >= 2 and cfg.has("summon"):
+				_summon_t -= delta
+				if _summon_t <= 0.0:
+					_summon_t = 9.0 if phase == 2 else 6.5
+					_summon()
 			if cfg.get("lunge", false) and not is_on_floor():
 				anim = 2
 			if player.dead:
@@ -220,7 +246,9 @@ func _alert() -> void:
 		return
 	state = CHASE
 	state_t = 0.0
-	Game.inst.play_sound(cfg.sight, global_position, 0.0 if kind == "brute" else -2.0)
+	Game.inst.play_sound(cfg.sight, global_position, 0.0 if kind in ["brute", "king"] else -2.0)
+	if cfg.get("boss", false):
+		Game.inst.on_boss_alert(self)
 
 
 func _begin_attack(melee: bool) -> void:
@@ -233,6 +261,13 @@ func _begin_attack(melee: bool) -> void:
 func _do_attack(player: Player, dist: float) -> void:
 	if _attack_melee and cfg.has("burst"):
 		_die()  # it bursts on the spot
+		return
+	if _attack_melee and cfg.has("slam"):
+		var fwd := Vector3(sin(facing), 0, cos(facing))
+		var at: Vector3 = global_position + fwd * float(cfg.slam.reach) + Vector3(0, 0.9, 0)
+		Game.inst.play_sound("rock", at, 2.0)
+		Effect.spawn("dust", at, 3, 3.0, 10.0)
+		_radial(at, cfg.slam.radius, randf_range(cfg.dmg.x, cfg.dmg.y), 10.0)
 		return
 	if _attack_melee:
 		Game.inst.play_sound("swing", global_position, -6.0)
@@ -249,7 +284,11 @@ func _do_attack(player: Player, dist: float) -> void:
 		vel.y += grav * (aim.length() / speed) * 0.5  # lob so it arcs onto the target
 	var dmg: Vector2 = cfg.get("pdmg", cfg.dmg)
 	Game.inst.play_sound(cfg.shoot_snd, origin, -4.0)
-	Projectile.fire(self, origin + aim.normalized() * (cfg.radius + 0.3), vel, randf_range(dmg.x, dmg.y), cfg.proj)
+	var n: int = cfg.get("volley", 1) + (2 if phase == 3 else 0)
+	for i in n:
+		var a := (i - (n - 1) * 0.5) * 0.14
+		var v := vel.rotated(Vector3.UP, a)
+		Projectile.fire(self, origin + v.normalized() * (cfg.radius + 0.3), v, randf_range(dmg.x, dmg.y), cfg.proj)
 
 
 func take_damage(amount: float, _from: Node = null, push := Vector3.ZERO) -> void:
@@ -257,6 +296,9 @@ func take_damage(amount: float, _from: Node = null, push := Vector3.ZERO) -> voi
 		return
 	health -= amount
 	_knock += Vector3(push.x, 0, push.z) * (0.3 if cfg.get("heavy", false) else 1.0)
+	if cfg.get("boss", false):
+		Game.inst.hud.set_boss_health(maxf(health, 0.0) / TYPES[kind].hp)
+		_check_phase()
 	if health <= 0.0:
 		_die()
 		return
@@ -278,6 +320,9 @@ func _die() -> void:
 	Game.inst.on_enemy_killed()
 	if cfg.has("burst"):
 		get_tree().create_timer(0.12, false).timeout.connect(_burst)  # a beat later, so chains ripple
+	if cfg.get("boss", false):
+		Effect.spawn("explosion", global_position + Vector3(0, 2.0, 0), 3, 5.0, 8.0)
+		Game.inst.on_boss_killed(self)
 	if cfg.get("fly", false):
 		cfg = cfg.duplicate()
 		cfg.fly = false
@@ -289,19 +334,68 @@ func _burst() -> void:
 	if _burst_done or not is_inside_tree():
 		return
 	_burst_done = true
-	var b: Dictionary = cfg.burst
 	var center := global_position + Vector3(0, 1.0, 0)
 	Game.inst.play_sound("explode", center, 2.0)
 	Effect.spawn("explosion", center, 3, 3.2, 10.0)
+	_radial(center, cfg.burst.radius, cfg.burst.dmg, 7.0)
+
+
+## Damages everything (player and monsters, never itself) within radius of center, with falloff.
+func _radial(center: Vector3, radius: float, dmg: float, push_str: float) -> void:
 	var lv := Game.inst.level
 	var targets: Array = get_tree().get_nodes_in_group("enemies")
 	targets.append(Game.inst.player)
 	for t in targets:
-		if t == self:
-			continue
+		if t == self or (cfg.get("boss", false) and t is Enemy):
+			continue  # a boss's sweep spares its own minions
 		var tc: Vector3 = t.global_position + Vector3(0, 0.9, 0)
 		var d := center.distance_to(tc)
-		if d > b.radius or not lv.has_los(center, tc):
+		if d > radius or not lv.has_los(center, tc):
 			continue
-		var push := (tc - center).normalized() * 7.0
-		t.take_damage(b.dmg * (1.0 - 0.6 * d / b.radius), self, Vector3(push.x, 2.0, push.z))
+		var push := (tc - center).normalized() * push_str
+		t.take_damage(dmg * (1.0 - 0.6 * d / radius), self, Vector3(push.x, 2.0, push.z))
+
+
+# ------------------------------------------------------------------------------- bosses
+func _check_phase() -> void:
+	var frac := health / float(TYPES[kind].hp)
+	var p := 3 if frac < 0.25 else (2 if frac < 0.6 else 1)
+	if p <= phase or health <= 0.0:
+		return
+	phase = p
+	Game.inst.play_sound(cfg.sight, global_position, 2.0, 0.0)
+	if phase == 2:
+		_summon_t = 1.0
+		Game.inst.hud.message("%s calls up his dead!" % cfg.name, 3.0)
+	else:
+		cfg = cfg.duplicate()
+		cfg.speed *= 1.5
+		cfg.cool = cfg.cool * 0.55
+		cfg.atk_time *= 0.8
+		cfg.hit_at *= 0.8
+		sprite.modulate = Color(1.35, 0.85, 0.75)
+		Game.inst.hud.message("%s is ENRAGED!" % cfg.name, 3.0)
+		Game.inst.hud.flash(Color(1.0, 0.3, 0.1, 0.25))
+
+
+## Raises two minions out of the floor beside the boss (at most 6 alive at once).
+func _summon() -> void:
+	minions = minions.filter(func(m: Enemy) -> bool: return is_instance_valid(m) and m.state != DEAD)
+	var lv := Game.inst.level
+	var side := Vector3(cos(facing), 0, -sin(facing))
+	for i in 2:
+		if minions.size() >= 6:
+			return
+		var pos := global_position + side * (3.5 if i == 0 else -3.5) + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
+		var c := lv.world_to_cell(pos)
+		if lv.is_wall(c) or lv.is_door(c):
+			continue
+		var m := Enemy.new()
+		m.kind = cfg.summon[randi() % cfg.summon.size()]
+		lv.add_child(m)
+		m.global_position = Vector3(pos.x, lv.floor_h(c) + 0.05, pos.z)
+		m._alert.call_deferred()
+		minions.append(m)
+		Game.inst.total_enemies += 1
+		Effect.spawn("explosion", m.global_position + Vector3(0, 0.8, 0), 3, 1.8, 10.0)
+	Game.inst.play_sound("portal", global_position, -6.0, 0.2)

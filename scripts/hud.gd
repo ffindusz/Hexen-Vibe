@@ -20,6 +20,9 @@ var subtitle_lbl: Label
 var center_lbl: Label
 var center_sub: Label
 var flash_rect: ColorRect
+var boss_box: Control
+var boss_lbl: Label
+var boss_fill: ColorRect
 var _msg_t := 0.0
 var _title_t := 0.0
 var _flash_a := 0.0
@@ -120,6 +123,34 @@ func _ready() -> void:
 	center_lbl.visible = false
 	center_sub.visible = false
 
+	# boss health bar, top centre (hidden until a boss notices the player)
+	boss_box = Control.new()
+	boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_box.visible = false
+	add_child(boss_box)
+	var bw := 560.0 * ui
+	var frame := ColorRect.new()
+	frame.color = GOLD.darkened(0.35)
+	frame.position = Vector2((screen.x - bw) * 0.5 - 3 * ui, 86 * ui)
+	frame.size = Vector2(bw + 6 * ui, 22 * ui)
+	boss_box.add_child(frame)
+	var back := ColorRect.new()
+	back.color = Color(0.12, 0.04, 0.03)
+	back.position = frame.position + Vector2(3, 3) * ui
+	back.size = Vector2(bw, 16 * ui)
+	boss_box.add_child(back)
+	boss_fill = ColorRect.new()
+	boss_fill.color = Color(0.85, 0.25, 0.08)
+	boss_fill.position = back.position
+	boss_fill.size = back.size
+	boss_box.add_child(boss_fill)
+	boss_lbl = _label(22, GOLD)
+	remove_child(boss_lbl)
+	boss_box.add_child(boss_lbl)
+	boss_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_lbl.size = Vector2(screen.x, 30 * ui)
+	boss_lbl.position = Vector2(0, 56 * ui)
+
 	flash_rect = ColorRect.new()
 	flash_rect.size = screen
 	flash_rect.color = Color(0, 0, 0, 0)
@@ -183,3 +214,18 @@ func show_center(t: String, sub: String) -> void:
 func flash(c: Color) -> void:
 	flash_rect.color = Color(c.r, c.g, c.b, flash_rect.color.a)
 	_flash_a = maxf(_flash_a, c.a)
+
+
+func show_boss(boss_name: String) -> void:
+	boss_lbl.text = boss_name
+	boss_box.visible = true
+	set_boss_health(1.0)
+
+
+func set_boss_health(frac: float) -> void:
+	boss_fill.size.x = 560.0 * ui * clampf(frac, 0.0, 1.0)
+	boss_fill.color = Color(1.0, 0.45, 0.1) if frac < 0.25 else Color(0.85, 0.25, 0.08)
+
+
+func hide_boss() -> void:
+	boss_box.visible = false

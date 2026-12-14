@@ -4,6 +4,7 @@ extends Area3D
 
 const KINDS := {
 	"fireball": {"light": Color(1.0, 0.55, 0.2), "fx": "explosion", "snd": "explode", "px": 0.04, "glow": true},
+	"kingfire": {"light": Color(1.0, 0.35, 0.1), "fx": "explosion", "snd": "explode", "px": 0.05, "glow": true, "radius": 0.3},
 	"wispbolt": {"light": Color(0.7, 0.3, 1.0), "fx": "explosion", "snd": "explode", "px": 0.04, "glow": true},
 	"arrow": {"fx": "dust", "snd": "hitwall", "px": 0.022},
 	"thorn": {"fx": "dust", "snd": "hitwall", "px": 0.018, "light": Color(0.5, 1.0, 0.35)},

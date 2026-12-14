@@ -4,6 +4,7 @@ extends RefCounted
 ## regions: settings picked by a representative cell (see Level); unlisted regions get 4m stone ceilings.
 ## env: optional overrides for the world environment / moonlight.
 ## start: what the player carries when a level is started directly (e.g. --level=2), not reached by play.
+## music / boss_music: tracks for the level, and for once its boss has noticed the player.
 
 const LIST := [
 	{
@@ -61,5 +62,25 @@ const LIST := [
 			"ambient": Color(0.32, 0.42, 0.46), "moon": Color(0.55, 0.85, 0.9),
 		},
 		"start": {"has_staff": true, "mana": 80},
+	},
+	{
+		"file": "res://levels/level4.txt",
+		"title": "THE EMBER THRONE",
+		"subtitle": "End the reign of the Cinder King",
+		"end": "THE CINDER KING IS ASH",
+		"music": "music4",
+		"boss_music": "music_boss",
+		"regions": [
+			{"cell": Vector2i(25, 41), "outdoor": true},
+			{"cell": Vector2i(25, 30), "ceil": 5.0, "tex": "ceil_stone"},
+			{"cell": Vector2i(8, 30), "ceil": 4.5, "tex": "ceil_stone"},
+			{"cell": Vector2i(41, 28), "ceil": 6.0, "tex": "ceil_wood"},
+			{"cell": Vector2i(25, 15), "ceil": 12.0, "tex": "ceil_stone"},
+		],
+		"env": {
+			"fog": Color(0.12, 0.04, 0.02), "fog_density": 0.024,
+			"ambient": Color(0.5, 0.32, 0.26), "moon": Color(1.0, 0.5, 0.3),
+		},
+		"start": {"has_staff": true, "has_bow": true, "mana": 120},
 	},
 ]

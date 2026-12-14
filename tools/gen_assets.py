@@ -1,7 +1,7 @@
 """Asset generator for 'Ashen Vigil'.
 
 Usage:  python tools/gen_assets.py <polyhaven_download_dir>
-        python tools/gen_assets.py music|bow|bloater ...   (only those parts)
+        python tools/gen_assets.py music|bow|bloater|king ...   (only those parts)
 
 * Converts CC0 Poly Haven diffuse maps into small, palette-reduced retro textures.
 * Procedurally draws all sprites (enemies, weapons, pickups, effects) - original designs.
@@ -1200,6 +1200,132 @@ def gen_bloater():
     ], deaths, seed=150)
 
 
+# ----------------------------------------------------------------------------------------------
+# The Cinder King (112x136) - final boss: blackened plate split by embers, a crown of fire,
+# a tattered crimson mantle and a greatsword with a glowing edge
+# ----------------------------------------------------------------------------------------------
+PLATE = (54, 50, 56, 255)
+PLATE_D = (32, 28, 34, 255)
+PLATE_L = (92, 86, 94, 255)
+MANTLE = (110, 22, 24, 255)
+MANTLE_D = (66, 12, 16, 255)
+GOLD_K = (200, 150, 60, 255)
+
+
+def greatsword(p, hand, angle, length=62, z=0.0, hot=1.0):
+    a = math.radians(angle)
+    ca, sa = math.cos(a), math.sin(a)
+    nx, ny = -sa, ca
+    tip = (hand[0] + ca * length, hand[1] + sa * length)
+    base = (hand[0] + ca * 6, hand[1] + sa * 6)
+    p.limb([(hand[0] - ca * 9, hand[1] - sa * 9), base], 3, (60, 36, 20, 255), z=z)      # grip
+    p.limb([(base[0] - nx * 9, base[1] - ny * 9), (base[0] + nx * 9, base[1] + ny * 9)], 3, GOLD_K, z=z + 0.2)  # guard
+    blade = [(base[0] - nx * 4, base[1] - ny * 4), (base[0] + nx * 4, base[1] + ny * 4),
+             (tip[0] + nx * 1.5, tip[1] + ny * 1.5), (tip[0] + ca * 5, tip[1] + sa * 5), (tip[0] - nx * 1.5, tip[1] - ny * 1.5)]
+    p.poly(blade, PLATE_L, z=z, d=1.2)
+    edge = CRACK_HOT if hot > 0.6 else CRACK
+    p.limb([(base[0] + nx * 3, base[1] + ny * 3), (tip[0] + nx * 1, tip[1] + ny * 1)], 1.4, edge, z=z + 0.3)
+
+
+def king_pose(step=0, sword_angle=60, hand=(84, 80), cast=0.0, eyes=True, lean=0):
+    W, H = 112, 136
+    p = Pen(W, H)
+    cx = 56
+    # mantle hanging behind
+    p.poly([(cx - 22, 42), (cx + 22, 42), (cx + 28, 128), (cx + 14, 122), (cx + 4, 130), (cx - 8, 121), (cx - 20, 129), (cx - 28, 124)],
+           MANTLE_D, z=-9, d=10)
+    for side in (-1, 1):
+        zf, lift = _walk_leg(step, side, 7)
+        hip = (cx + side * 11, 86, 0)
+        knee = (cx + side * 13, 106 - lift, zf * 0.5 + 2)
+        foot = (cx + side * 13, 130 - lift, zf)
+        p.limb([hip, knee], 11, PLATE_D)
+        p.limb([knee, foot], 9, PLATE)
+        p.ell(knee[0], knee[1], 6, 5, PLATE_L, z=knee[2] + 3, rz=4)
+        p.ell(foot[0], foot[1] + 1, 8, 4, PLATE_D, z=zf + 3, rz=9)
+    # torso: cuirass with ember seams
+    p.poly([(cx - 21, 44), (cx + 21, 44), (cx + 17, 88), (cx - 17, 88)], PLATE, z=0, d=13)
+    p.ell(cx + lean * 0.3, 56, 19, 14, PLATE_L, z=2, rz=12)
+    p.ell(cx + lean * 0.3, 58, 15, 10, PLATE, z=6, rz=8)
+    for pts in ([(cx - 8, 50), (cx - 4, 60), (cx - 9, 70)], [(cx + 7, 52), (cx + 3, 63), (cx + 8, 74)], [(cx - 2, 70), (cx + 2, 80)]):
+        p.limb([(x, y, 13) for x, y in pts], 1.6, CRACK, z=13)
+    p.ell(cx, 86, 18, 3, (60, 40, 20, 255), z=1.5, rz=13)                   # belt
+    p.rect(cx - 3, 84, cx + 3, 89, GOLD_K, z=14, flat=True)
+    tasset = [(cx - 16, 88), (cx + 16, 88), (cx + 18, 102), (cx - 18, 102)]
+    p.poly(tasset, PLATE_D, z=0, d=12)
+    # pauldrons
+    for side in (-1, 1):
+        p.ell(cx + side * 24, 44, 12, 9, PLATE_L, z=0.5, rz=10)
+        p.ell(cx + side * 24, 46, 9, 6, PLATE, z=3, rz=7)
+        p.poly([(cx + side * 30, 38), (cx + side * 34, 30), (cx + side * 26, 38)], PLATE_L, z=0)   # spikes
+    # sword arm (viewer's right)
+    hz = 10
+    p.limb([(cx + 25, 50, 0), (cx + 30, 66, 4), (hand[0], hand[1], hz)], 8, PLATE)
+    greatsword(p, hand, sword_angle, z=hz + 1, hot=0.3 + cast)
+    p.ell(hand[0], hand[1], 5, 5, PLATE_D, z=hz + 1.5)
+    # casting arm (viewer's left): flame cupped in the palm when casting
+    lh = (cx - 34 - cast * 6, 74 - cast * 18)
+    p.limb([(cx - 25, 50, 0), (cx - 31, 64, 4 + cast * 4), (lh[0], lh[1], 8 + cast * 6)], 8, PLATE)
+    p.ell(lh[0], lh[1], 5, 5, PLATE_D, z=9 + cast * 6)
+    if cast:
+        flames(p, lh[0], lh[1] - 2, 14 * cast + 4, 18 * cast, seed=160, n=5, up=True, z=16)
+    # head: horned helm, burning crown
+    hx = cx + lean
+    p.ell(hx, 30, 11, 12, PLATE, z=0, rz=10)
+    p.rect(hx - 11, 28, hx + 11, 40, PLATE, z=0, d=10)
+    p.ell(hx - 3, 26, 5, 5, PLATE_L, z=6, rz=4)
+    p.rect(hx - 8, 31, hx + 8, 34, (14, 6, 6, 255), z=10.5, flat=True)       # visor slit
+    if eyes:
+        for side in (-1, 1):
+            p.ell(hx + side * 4.5, 32.5, 2, 1.2, CRACK_HOT, z=10.8, rz=0.5)
+    for side in (-1, 1):
+        p.limb([(hx + side * 10, 24), (hx + side * 17, 16), (hx + side * 16, 6)], 3, BONE)
+    p.ell(hx, 19, 10, 3, GOLD_K, z=0, rz=9)
+    flames(p, hx, 19, 18, 16, seed=161, n=5, up=True)
+    return p
+
+
+def gen_king():
+    d1 = king_pose(0, 110, (80, 98), eyes=False)
+    deaths = [finish(rotated(d1, -8, (56, 130)).img, 112, 136, seed=170)]
+    d2 = Pen(112, 136)
+    body = king_pose(0, 150, (80, 100), eyes=False).img.resize((112 * S, 84 * S))
+    d2.img.alpha_composite(rotated_img(body, 75), (0, 52 * S))
+    flames(d2, 56, 128, 70, 26, seed=171, n=9, up=True)
+    deaths.append(finish(d2.img, 112, 136, seed=171))
+    d3 = Pen(112, 136)
+    d3.ell(56, 131, 44, 5, (36, 24, 18, 255))
+    for x, y, r in [(36, 128, 9), (60, 129, 12), (80, 128, 8), (48, 125, 6)]:
+        d3.ell(x, y, r, r * 0.5, PLATE_D)
+        d3.ell(x - 1, y - 1, r * 0.6, r * 0.3, PLATE)
+    d3.limb([(20, 131), (92, 125)], 3, PLATE_L)                                 # the fallen sword
+    d3.ell(70, 124, 8, 2.5, GOLD_K)                                             # the crown
+    flames(d3, 70, 124, 10, 7, seed=172, n=3, up=True)
+    deaths.append(finish(d3.img, 112, 136, seed=172))
+    _sheet8("king.png", 112, 136, [
+        (lambda: king_pose(1, 70, (84, 82)), None),
+        (lambda: king_pose(-1, 64, (85, 80)), None),
+        (lambda: king_pose(0, -100, (82, 34), cast=1.0, lean=-2), None),
+        (lambda: king_pose(0, 150, (66, 96), cast=0.4, lean=3), None),
+        (lambda: king_pose(0, 80, (84, 82), eyes=False), ((255, 210, 170), 0.35)),
+    ], deaths, seed=160)
+    # the king's fire: a bigger, redder bolt (2 frames, 24x24)
+    frames = []
+    for f in range(2):
+        p = Pen(24, 24)
+        for r, col in [(11, FIRE[3]), (9, FIRE[2]), (6.5, FIRE[1]), (3.5, FIRE[0])]:
+            p.ell(12, 12, r * (1.0 if f == 0 else 0.9), r * (0.9 if f == 0 else 1.0), col)
+        frames.append(finish(p.img, 24, 24, shade=False, outline=False))
+    sheet(frames, "kingfire.png")
+    rng = np.random.default_rng(171)
+    t = tt(2.2)
+    clank = sum(np.sin(2 * np.pi * f * t) * env(t, 0.001, 0.2 + i * 0.08) for i, f in enumerate([180, 271, 404, 611]))
+    save_wav("king_sight.wav", growl(2.2, 52, 38, 0.45) + clank * 0.35 + lowpass(rng.normal(0, 1, len(t)), 0.05) * env(t, 0.3, 0.8) * 0.5)
+    save_wav("king_pain.wav", growl(0.6, 72, 58, 0.4) + clank[:int(SR * 0.6)] * 0.5)
+    t = tt(3.0)
+    save_wav("king_death.wav", growl(3.0, 60, 22, 0.5) + lowpass(rng.normal(0, 1, len(t)), 0.04) * env(t, 0.5, 1.2) * 0.8)
+
+
 def gen_sounds3():
     rng = np.random.default_rng(91)
     t = tt(1.2)
@@ -1281,10 +1407,17 @@ def gen_music():
     # The Hollow Spire: C# minor, thin and cold, with a slow heartbeat. C#m - A - F#m - G#sus
     _music("music3.wav", 32.0, [(49, 61, 64, 68), (45, 61, 64, 69), (42, 57, 61, 66), (44, 56, 61, 63)],
            glass, 1, [73, 68, 71, 66], 4.0, rng, wind=0.22, pulse=(2.0, 33))
+    # The Ember Throne: F minor, choir over organ. Fm - Db - Bbm - C
+    _music("music4.wav", 32.0, [(53, 60, 65, 68), (49, 56, 61, 65), (46, 53, 58, 61), (48, 55, 60, 64)],
+           [(k, (a + b) / 2) for (k, a), (_, b) in zip(choir, organ)], 1, [41, 41, 44, 40], 8.0, rng, wind=0.12, pulse=(4.0, 29))
+    # The Cinder King: driving, eight short chords and a war-drum on every beat
+    _music("music_boss.wav", 16.0, [(53, 60, 65, 68), (53, 60, 65, 68), (49, 56, 61, 65), (51, 58, 63, 67),
+                                    (46, 53, 58, 61), (48, 55, 60, 64), (49, 56, 61, 65), (48, 55, 60, 64)],
+           organ, 1, [41, 48], 2.0, rng, wind=0.0, pulse=(0.5, 29))
 
 
 if __name__ == "__main__":
-    SECTIONS = {"music": [gen_music], "bow": [gen_bow], "bloater": [gen_bloater, gen_sounds3]}
+    SECTIONS = {"music": [gen_music], "bow": [gen_bow], "bloater": [gen_bloater, gen_sounds3], "king": [gen_king]}
     if sys.argv[1:] and all(a in SECTIONS for a in sys.argv[1:]):   # e.g. gen_assets.py bow bloater
         for a in sys.argv[1:]:
             for f in SECTIONS[a]:
@@ -1308,5 +1441,6 @@ if __name__ == "__main__":
     gen_bow()
     gen_bloater()
     gen_sounds3()
+    gen_king()
     gen_music()
     print("assets generated")

@@ -26,6 +26,7 @@ var regions: Array = []           ## per-level region settings (see Levels)
 var doors := {}                       # Vector2i -> Door
 var flow := PackedInt32Array()
 var player_spawn := Vector3.ZERO
+var boss_portal_cell := Vector2i(-1, -1)  ## Y: where the exit opens once the boss is dead
 var mats := {}
 var water_mat: StandardMaterial3D
 var _flow_timer := 0.0
@@ -350,9 +351,9 @@ func _spawn_entity(e: String, c: Vector2i) -> void:
 	match e:
 		"P":
 			player_spawn = pos + Vector3(0, 0.1, 0)
-		"g", "w", "r", "a", "s", "o", "p":
+		"g", "w", "r", "a", "s", "o", "p", "K":
 			var en := Enemy.new()
-			en.kind = {"g": "ghoul", "w": "wisp", "r": "warden", "a": "archer", "s": "spider", "o": "brute", "p": "bloater"}[e]
+			en.kind = {"g": "ghoul", "w": "wisp", "r": "warden", "a": "archer", "s": "spider", "o": "brute", "p": "bloater", "K": "king"}[e]
 			add_child(en)
 			en.global_position = pos + Vector3(0, 0.05, 0)
 		"h", "m", "k", "S", "O", "C":
@@ -387,6 +388,18 @@ func _spawn_entity(e: String, c: Vector2i) -> void:
 			var portal := Portal.new()
 			add_child(portal)
 			portal.global_position = pos
+		"Y":
+			boss_portal_cell = c
+
+
+func open_boss_portal() -> void:
+	if boss_portal_cell.x < 0:
+		return
+	var portal := Portal.new()
+	add_child(portal)
+	portal.global_position = cell_center(boss_portal_cell)
+	Effect.spawn("explosion", portal.global_position + Vector3(0, 1.5, 0), 3, 4.0, 8.0)
+	Game.inst.play_sound("portal", portal.global_position)
 
 
 static func _sprite_defaults(s: Sprite3D, px: float, shaded := true) -> void:

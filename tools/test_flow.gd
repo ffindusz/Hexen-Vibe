@@ -112,6 +112,8 @@ func _run() -> void:
 
 ## Frees the game and lets its sound players stop before quitting, so nothing leaks at exit.
 func _finish() -> void:
+	for n in root.find_children("*", "AudioStreamPlayer", true, false) + root.find_children("*", "AudioStreamPlayer3D", true, false):
+		n.stop()
 	if is_instance_valid(Game.inst):
 		Game.inst.queue_free()
 	await _wait(5)
@@ -231,16 +233,98 @@ func _level3(g2: Game) -> void:
 	_check(g.secrets == 3, "all level 3 secrets counted (%d)" % g.secrets)
 	p.global_position = lv.cell_center(Vector2i(27, 6)) + Vector3(0, 0.3, 0)
 	await _wait(20)
-	_check(g.state == "won" and not g.has_next_level(), "the beacon portal ends the campaign")
+	_check(g.state == "won" and g.has_next_level(), "the beacon portal leads on to the fourth level")
+	await _level4(g)
+
+
+## Level 4, The Ember Throne: key in the ossuary, lever in the forge, then the Cinder King.
+func _level4(g3: Game) -> void:
+	g3.advance()
+	g3.queue_free()
+	await _wait(2)
+	root.add_child(load("res://scenes/main.tscn").instantiate())
+	await _wait(10)
+	var g: Game = Game.inst
+	var p: Player = g.player
+	var lv: Level = g.level
+	p.god = true
+	_check(Game.level_index == 3 and g.info.title == "THE EMBER THRONE", "fourth level loads")
+	var king: Enemy = null
+	var counts := {}
+	for e in get_nodes_in_group("enemies"):
+		counts[e.kind] = counts.get(e.kind, 0) + 1
+		if e.kind == "king":
+			king = e
+		else:
+			e.queue_free()
+	print("level 4 enemies: ", counts)
+	_check(counts.get("king", 0) == 1, "the Cinder King waits in the throne hall")
+	_check(not lv.has_node("Portal") and lv.get_children().all(func(c: Node) -> bool: return not c is Portal), "no exit until the king is dead")
+	await _wait(2)
+	var locked: Door = lv.doors[Vector2i(34, 30)]
+	locked.use(p)
+	await _wait(5)
+	_check(not locked.is_open, "forge door stays shut without key")
+	lv.doors[Vector2i(16, 30)].use(p)
+	await _wait(60)
+	p.global_position = lv.cell_center(Vector2i(3, 25)) + Vector3(0, 0.3, 0)
+	await _wait(20)
+	_check(p.has_key, "picked up the iron key in the ossuary")
+	locked.use(p)
+	await _wait(60)
+	_check(locked.is_open, "forge door opens with key")
+	var gate: Door = lv.doors[Vector2i(25, 24)]
+	for c in lv.get_children():
+		if c is Lever:
+			c.use(p)
+	await _wait(60)
+	_check(gate.is_open, "the forge lever raises the throne hall gate")
+	_check(g.total_secrets == 3, "level 4 has 3 secrets (found %d)" % g.total_secrets)
+	for z in [Vector2i(39, 41), Vector2i(7, 36), Vector2i(48, 30)]:
+		lv.doors[z].use(p)
+	await _wait(80)
+	for c in [Vector2i(42, 41), Vector2i(7, 40), Vector2i(50, 30)]:
+		p.global_position = lv.cell_center(c) + Vector3(0, 0.3, 0)
+		await _wait(15)
+	_check(g.secrets == 3, "all level 4 secrets counted (%d)" % g.secrets)
+
+	# the boss fight
+	p.global_position = lv.cell_center(Vector2i(25, 20)) + Vector3(0, 0.3, 0)
+	await _wait(30)
+	_check(king.state != Enemy.IDLE and g.hud.boss_box.visible, "the king notices the player and his health bar appears")
+	_check((g.music.stream as AudioStreamWAV).resource_path.ends_with("music_boss.wav"), "the boss music starts")
+	king.take_damage(king.cfg.hp * 0.45, p)
+	_check(king.phase == 2, "below 60%% health the king enters phase 2 (phase %d)" % king.phase)
+	var before := get_nodes_in_group("enemies").size()
+	king._summon()
+	await _wait(3)
+	_check(get_nodes_in_group("enemies").size() > before and g.total_enemies > 36, "in phase 2 he raises minions")
+	var speed: float = king.cfg.speed
+	king.take_damage(Enemy.TYPES.king.hp * 0.35, p)
+	_check(king.phase == 3 and king.cfg.speed > speed, "below 25% he is enraged and faster")
+	_check(Enemy.TYPES.king.speed == speed, "enraging changes only this king, not the type")
+	var mid := g.hud.boss_fill.size.x
+	king.take_damage(9999.0, p)
+	await _wait(5)
+	_check(king.state == Enemy.DEAD and not g.hud.boss_box.visible, "the king falls and his bar disappears")
+	_check(mid > 0.0 and g.state == "play", "killing the king does not end the level by itself")
+	var portal: Portal = null
+	for c in lv.get_children():
+		if c is Portal:
+			portal = c
+	_check(portal != null and lv.world_to_cell(portal.global_position) == Vector2i(25, 4), "the exit opens on the throne dais")
+	p.global_position = lv.cell_center(Vector2i(25, 4)) + Vector3(0, 0.3, 0)
+	await _wait(20)
+	_check(g.state == "won" and not g.has_next_level(), "the throne portal ends the campaign")
 	g.advance()
 	_check(Game.level_index == 0 and Game.carry.is_empty(), "finishing the campaign starts over")
-	# the save still holds level 3 (the scene was not reloaded): a fresh launch resumes there
+	# the save still holds level 4 (the scene was not reloaded): a fresh launch resumes there
 	Game._save_loaded = false
 	Game._load_save()
-	_check(Game.level_index == 2 and Game.carry.get("has_bow", false), "a new launch resumes at the saved level")
+	_check(Game.level_index == 3 and Game.carry.get("has_bow", false), "a new launch resumes at the saved level")
 	Game.new_campaign()
 	_check(Game.level_index == 0 and not FileAccess.file_exists(SAVE), "new campaign wipes the save")
-	_check(Game.cheat_level("wasdvigil3") == 3 and Game.cheat_level("vigil2") == 2, "typing vigil<N> warps to level N")
+	_check(Game.cheat_level("wasdvigil4") == 4 and Game.cheat_level("vigil2") == 2, "typing vigil<N> warps to level N")
 	_check(Game.cheat_level("vigil") == 0 and Game.cheat_level("vigil9") == 0, "incomplete or unknown warp codes do nothing")
 
 

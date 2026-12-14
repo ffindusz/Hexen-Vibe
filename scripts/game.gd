@@ -16,7 +16,7 @@ const SOUNDS := [
 	"swing", "hit", "hitwall", "cast", "explode", "ghoul_sight", "ghoul_pain", "ghoul_death",
 	"wisp_sight", "wisp_death", "warden_sight", "warden_death", "player_pain", "player_death",
 	"door", "pickup", "key", "lever", "portal", "ambient", "bow", "spider_sight", "spider_death",
-	"brute_sight", "brute_pain", "brute_death", "rock", "secret", "bloater_sight", "bloater_death",
+	"brute_sight", "brute_pain", "brute_death", "rock", "secret", "bloater_sight", "bloater_death", "king_sight", "king_pain", "king_death",
 ]
 
 var sounds := {}
@@ -329,6 +329,20 @@ func on_secret_found() -> void:
 	play_sound("secret")
 	hud.message("A SECRET AREA! (%d / %d)" % [secrets, total_secrets], 3.5)
 	hud.flash(Color(0.3, 1.0, 0.8, 0.2))
+
+
+func on_boss_alert(boss: Enemy) -> void:
+	hud.show_boss(boss.cfg.name)
+	if info.has("boss_music"):
+		music.stream = _looped(load("res://assets/sounds/%s.wav" % info.boss_music))
+		music.play()
+
+
+func on_boss_killed(boss: Enemy) -> void:
+	hud.hide_boss()
+	hud.message("%s HAS FALLEN. The way out opens." % boss.cfg.name, 5.0)
+	hud.flash(Color(1.0, 0.8, 0.4, 0.35))
+	level.open_boss_portal()
 
 
 func on_player_dead() -> void:

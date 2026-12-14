@@ -331,6 +331,11 @@ func on_secret_found() -> void:
 	hud.flash(Color(0.3, 1.0, 0.8, 0.2))
 
 
+func apply_difficulty() -> void:
+	for e in get_tree().get_nodes_in_group("enemies"):
+		e.rescale_health(e.cfg.hp * Settings.diff().hp)
+
+
 func on_boss_alert(boss: Enemy) -> void:
 	hud.show_boss(boss.cfg.name)
 	if info.has("boss_music"):
@@ -359,7 +364,7 @@ func on_level_complete() -> void:
 	var next := "Click to enter %s" % Levels.LIST[level_index + 1].title if has_next_level() \
 		else "Your vigil is over.\n\nClick to play again"
 	hud.show_center(info.end,
-		"Foes slain %d / %d     Secrets %d / %d     Time %d:%02d\n\n%s" % [kills, total_enemies, secrets, total_secrets, t / 60, t % 60, next])
+		"Foes slain %d / %d     Secrets %d / %d     Time %d:%02d     %s\n\n%s" % [kills, total_enemies, secrets, total_secrets, t / 60, t % 60, Settings.diff().name, next])
 	player.frozen = true
 
 

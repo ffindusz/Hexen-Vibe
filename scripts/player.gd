@@ -284,6 +284,7 @@ func _use() -> void:
 func take_damage(amount: float, _from: Node = null, push := Vector3.ZERO) -> void:
 	if dead or frozen:
 		return
+	amount *= Settings.diff().taken
 	if god:
 		amount = 0.0
 	health -= amount

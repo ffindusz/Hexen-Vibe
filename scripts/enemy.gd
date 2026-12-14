@@ -80,6 +80,7 @@ var anim := 0              # column in the sheet
 var facing := 0.0          # yaw the monster looks along: forward = (sin, 0, cos)
 var _sees_now := false
 var _burst_done := false
+var max_hp := 0.0          # cfg.hp scaled by difficulty
 var phase := 1             # bosses: 1 above 60% health, 2 below, 3 (enraged) below 25%
 var _summon_t := 4.0
 var minions: Array[Enemy] = []
@@ -87,7 +88,8 @@ var minions: Array[Enemy] = []
 
 func _ready() -> void:
 	cfg = TYPES[kind]
-	health = cfg.hp
+	max_hp = cfg.hp * Settings.diff().hp
+	health = max_hp
 	add_to_group("enemies")
 	collision_layer = 4
 	collision_mask = 1 | 2 | 4
@@ -182,7 +184,7 @@ func _physics_process(delta: float) -> void:
 			if state_t >= cfg.atk_time:
 				state = CHASE
 				var cool: Vector2 = cfg.get("cool", Vector2(1.4, 2.8))
-				_cooldown = randf_range(0.2, 0.6) if _attack_melee else randf_range(cool.x, cool.y)
+				_cooldown = (randf_range(0.2, 0.6) if _attack_melee else randf_range(cool.x, cool.y)) * Settings.diff().cool
 		PAIN:
 			anim = 4
 			if state_t > 0.3:
@@ -297,7 +299,7 @@ func take_damage(amount: float, _from: Node = null, push := Vector3.ZERO) -> voi
 	health -= amount
 	_knock += Vector3(push.x, 0, push.z) * (0.3 if cfg.get("heavy", false) else 1.0)
 	if cfg.get("boss", false):
-		Game.inst.hud.set_boss_health(maxf(health, 0.0) / TYPES[kind].hp)
+		Game.inst.hud.set_boss_health(maxf(health, 0.0) / max_hp)
 		_check_phase()
 	if health <= 0.0:
 		_die()
@@ -356,9 +358,19 @@ func _radial(center: Vector3, radius: float, dmg: float, push_str: float) -> voi
 		t.take_damage(dmg * (1.0 - 0.6 * d / radius), self, Vector3(push.x, 2.0, push.z))
 
 
+## Difficulty changed mid-level: keep the same fraction of health under the new maximum.
+func rescale_health(new_max: float) -> void:
+	if state == DEAD:
+		return
+	health *= new_max / max_hp
+	max_hp = new_max
+	if cfg.get("boss", false) and state != IDLE:
+		Game.inst.hud.set_boss_health(health / max_hp)
+
+
 # ------------------------------------------------------------------------------- bosses
 func _check_phase() -> void:
-	var frac := health / float(TYPES[kind].hp)
+	var frac := health / max_hp
 	var p := 3 if frac < 0.25 else (2 if frac < 0.6 else 1)
 	if p <= phase or health <= 0.0:
 		return

@@ -17,7 +17,15 @@ Godot_v4.7-stable_win64.exe --path .
 | Use (doors, lever) | E |
 | Iron Mace / Ember Staff / Thornbow | 1 / 2 / 3 (or mouse wheel) |
 | Restart | R |
-| Pause menu (sensitivity, invert Y, FOV, music volume, new campaign) | Esc |
+| Pause menu (sensitivity, invert Y, FOV, music volume, difficulty, new campaign) | Esc |
+
+**Difficulty** (pause menu, applies at once, also to monsters already in the level):
+
+| | Easy | Normal | Hard |
+|---|---|---|---|
+| Damage you take | ×0.5 | ×1 | ×1.5 |
+| Monster health (boss too) | ×0.75 | ×1 | ×1.3 |
+| Pause between monster attacks | ×1.3 | ×1 | ×0.75 |
 
 Settings are saved to `user://settings.cfg` and persist between runs.
 Progress is saved to `user://save.cfg` whenever you enter a level: launching the game resumes at the last level reached,

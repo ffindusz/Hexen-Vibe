@@ -1,6 +1,6 @@
 class_name PauseMenu
 extends CanvasLayer
-## Esc menu: resume, mouse sensitivity, invert Y, field of view, music volume, restart, new campaign, quit.
+## Esc menu: resume, mouse sensitivity, invert Y, field of view, music volume, difficulty, restart, new campaign, quit.
 
 var root: Control
 var sens_lbl: Label
@@ -47,7 +47,7 @@ func _ready() -> void:
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	root.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", int(14 * ui))
+	box.add_theme_constant_override("separation", int(10 * ui))
 	panel.add_child(box)
 
 	var title := Label.new()
@@ -103,6 +103,14 @@ func _ready() -> void:
 		Game.inst.apply_music_volume()
 		_refresh())
 	box.add_child(mus)
+
+	var diff := Button.new()
+	diff.text = "Difficulty: %s" % Settings.diff().name
+	diff.pressed.connect(func() -> void:
+		Settings.difficulty = (Settings.difficulty + 1) % Settings.DIFFICULTIES.size()
+		diff.text = "Difficulty: %s" % Settings.diff().name
+		Game.inst.apply_difficulty())
+	box.add_child(diff)
 
 	for spec in [["Resume", close], ["Restart level", _restart], ["New campaign", _new_campaign], ["Quit", _quit]]:
 		var b := Button.new()

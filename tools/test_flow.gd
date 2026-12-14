@@ -6,6 +6,8 @@ const SAVE := "user://test_save.cfg"
 
 func _initialize() -> void:
 	Game.save_path = SAVE  # never touch the player's real save
+	Settings.load_settings()
+	Settings.difficulty = 1  # test on Normal, whatever the player chose
 	DirAccess.remove_absolute(SAVE)
 	root.add_child(load("res://scenes/main.tscn").instantiate())
 	_run.call_deferred()
@@ -293,14 +295,14 @@ func _level4(g3: Game) -> void:
 	await _wait(30)
 	_check(king.state != Enemy.IDLE and g.hud.boss_box.visible, "the king notices the player and his health bar appears")
 	_check((g.music.stream as AudioStreamWAV).resource_path.ends_with("music_boss.wav"), "the boss music starts")
-	king.take_damage(king.cfg.hp * 0.45, p)
+	king.take_damage(king.max_hp * 0.45, p)
 	_check(king.phase == 2, "below 60%% health the king enters phase 2 (phase %d)" % king.phase)
 	var before := get_nodes_in_group("enemies").size()
 	king._summon()
 	await _wait(3)
 	_check(get_nodes_in_group("enemies").size() > before and g.total_enemies > 36, "in phase 2 he raises minions")
 	var speed: float = king.cfg.speed
-	king.take_damage(Enemy.TYPES.king.hp * 0.35, p)
+	king.take_damage(king.max_hp * 0.35, p)
 	_check(king.phase == 3 and king.cfg.speed > speed, "below 25% he is enraged and faster")
 	_check(Enemy.TYPES.king.speed == speed, "enraging changes only this king, not the type")
 	var mid := g.hud.boss_fill.size.x
@@ -370,6 +372,35 @@ func _thornbow_and_bloater(g: Game) -> void:
 			break
 	_check(b2._burst_done and b2.state == Enemy.DEAD, "a bloater that reaches the player bursts by itself")
 	p.global_position = start
+	await _difficulty(g)
+
+
+## Hard makes monsters tougher and hits harder; switching mid-level rescales living monsters.
+func _difficulty(g: Game) -> void:
+	var p := g.player
+	p.god = false
+	p.health = 100.0
+	p.take_damage(10.0)
+	var normal_hit := 100.0 - p.health
+	Settings.difficulty = 2
+	p.health = 100.0
+	p.take_damage(10.0)
+	_check(is_equal_approx(100.0 - p.health, normal_hit * 1.5), "Hard: the player takes 1.5x damage")
+	var gh := _spawn(g.level, "ghoul", p.global_position + Vector3(0, 0, -6))
+	await _wait(2)
+	gh.set_physics_process(false)
+	_check(is_equal_approx(gh.max_hp, 60.0 * 1.3), "Hard: monsters have 1.3x health (%d)" % gh.max_hp)
+	gh.health = gh.max_hp * 0.5
+	Settings.difficulty = 0
+	g.apply_difficulty()
+	_check(is_equal_approx(gh.max_hp, 60.0 * 0.75) and is_equal_approx(gh.health, gh.max_hp * 0.5), "switching to Easy rescales living monsters, keeping their wounds")
+	p.health = 100.0
+	p.take_damage(10.0)
+	_check(is_equal_approx(100.0 - p.health, normal_hit * 0.5), "Easy: the player takes half damage")
+	Settings.difficulty = 1
+	gh.queue_free()
+	p.health = 100.0
+	p.god = true
 
 
 func _spawn(lv: Level, kind: String, pos: Vector3) -> Enemy:

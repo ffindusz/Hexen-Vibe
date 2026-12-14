@@ -69,4 +69,6 @@ Secrets found are shown on the end screen.
 - `tools/gen_assets.py` – regenerates sprites/sounds/music (and textures, given a Poly Haven download dir); `gen_assets.py music` redoes only the music
 - `tools/test_flow.gd` – headless smoke test: `godot --headless --path . -s tools/test_flow.gd`
 
+Cheat code for testing: type **vigil1**, **vigil2**, **vigil3**… while playing to warp to that level (with its starting kit).
+
 Debug flags (after `--`): `--level=N` (overrides the save), `--god`, `--give`, `--at=x,z,yaw`, `--shot=path.png --frames=N`.

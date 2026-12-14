@@ -28,6 +28,7 @@ var player: Player
 var hud: Hud
 var pause_menu: PauseMenu
 var music: AudioStreamPlayer
+var _typed := ""  # recent letters, for cheat codes
 var kills := 0
 var total_enemies := 0
 var secrets := 0
@@ -242,6 +243,29 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
 			and state == "play" and player and not get_tree().paused:
 		player.look(event.screen_relative)
+	elif event is InputEventKey and event.pressed and not event.echo and event.unicode > 0:
+		_typed = (_typed + char(event.unicode).to_lower()).right(12)
+		var n := cheat_level(_typed)
+		if n > 0:
+			_typed = ""
+			warp(n)
+
+
+## Cheat code for testing: typing "vigil" and a level number (vigil1, vigil2...) warps to that level.
+## Returns the level number (1-based) when the typed text ends with a valid code, else 0.
+static func cheat_level(typed: String) -> int:
+	for n in range(1, Levels.LIST.size() + 1):
+		if typed.ends_with("vigil%d" % n):
+			return n
+	return 0
+
+
+## Starts level n (1-based) with that level's own starting kit, as --level=n does.
+func warp(n: int) -> void:
+	level_index = n - 1
+	carry = {}
+	get_tree().paused = false
+	get_tree().reload_current_scene()
 
 
 func _unhandled_input(event: InputEvent) -> void:

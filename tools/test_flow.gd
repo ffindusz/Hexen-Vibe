@@ -240,6 +240,8 @@ func _level3(g2: Game) -> void:
 	_check(Game.level_index == 2 and Game.carry.get("has_bow", false), "a new launch resumes at the saved level")
 	Game.new_campaign()
 	_check(Game.level_index == 0 and not FileAccess.file_exists(SAVE), "new campaign wipes the save")
+	_check(Game.cheat_level("wasdvigil3") == 3 and Game.cheat_level("vigil2") == 2, "typing vigil<N> warps to level N")
+	_check(Game.cheat_level("vigil") == 0 and Game.cheat_level("vigil9") == 0, "incomplete or unknown warp codes do nothing")
 
 
 ## Runs in the emptied cloister of level 2: the thornbow's fan of bolts and the bloater's burst.

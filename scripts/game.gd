@@ -178,6 +178,9 @@ static func _load_save() -> void:
 
 
 static func _write_save() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shot="):
+			return  # screenshot runs leave the player's progress alone
 	var cf := ConfigFile.new()
 	cf.set_value("campaign", "level", level_index)
 	cf.set_value("campaign", "carry", carry)

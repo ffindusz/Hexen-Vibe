@@ -169,17 +169,77 @@ func _level2(g1: Game) -> void:
 	_check(g.secrets == 3, "all level 2 secrets counted (%d)" % g.secrets)
 	p.global_position = lv.cell_center(Vector2i(25, 4)) + Vector3(0, 0.3, 0)
 	await _wait(20)
-	_check(g.state == "won" and not g.has_next_level(), "abbey portal ends the campaign")
-	g.advance()
-	_check(Game.level_index == 0 and Game.carry.is_empty(), "finishing the campaign starts over")
-	# the save still holds level 2 (the scene was not reloaded): a fresh launch resumes there
-	Game._save_loaded = false
-	Game._load_save()
-	_check(Game.level_index == 1 and Game.carry.get("has_staff", false), "a new launch resumes at the saved level")
-	Game.new_campaign()
-	_check(Game.level_index == 0 and not FileAccess.file_exists(SAVE), "new campaign wipes the save")
+	_check(g.state == "won" and g.has_next_level(), "abbey portal leads on to the third level")
 	var music_ok := g.music.playing and (g.music.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD
 	_check(music_ok and (g.music.stream as AudioStreamWAV).resource_path.ends_with("music2.wav"), "level 2 plays its own looping music")
+	await _level3(g)
+
+
+## Level 3, The Hollow Spire: thornbow on the bridge, key in the barracks, lever atop the spire stair.
+func _level3(g2: Game) -> void:
+	g2.advance()
+	g2.queue_free()
+	await _wait(2)
+	root.add_child(load("res://scenes/main.tscn").instantiate())
+	await _wait(10)
+	var g: Game = Game.inst
+	var p: Player = g.player
+	var lv: Level = g.level
+	p.god = true
+	_check(Game.level_index == 2 and g.info.title == "THE HOLLOW SPIRE", "third level loads")
+	_check(p.has_staff and p.has_bow, "staff and thornbow carry over into level 3")
+	_check((g.music.stream as AudioStreamWAV).resource_path.ends_with("music3.wav"), "level 3 plays its own music")
+	var counts := {}
+	for e in get_nodes_in_group("enemies"):
+		counts[e.kind] = counts.get(e.kind, 0) + 1
+		e.queue_free()
+	print("level 3 enemies: ", counts)
+	_check(counts.size() == 7, "level 3 has all seven enemy types, bloaters included")
+	await _wait(2)
+	var bow_on_bridge := false
+	for c in lv.get_children():
+		if c is Pickup and c.kind == "bow":
+			bow_on_bridge = true
+	_check(bow_on_bridge, "the thornbow lies on the chasm bridge")
+	lv.doors[Vector2i(27, 32)].use(p)
+	var locked: Door = lv.doors[Vector2i(38, 26)]
+	locked.use(p)
+	await _wait(5)
+	_check(not locked.is_open, "cistern door stays shut without key")
+	lv.doors[Vector2i(16, 26)].use(p)
+	await _wait(60)
+	p.global_position = lv.cell_center(Vector2i(3, 19)) + Vector3(0, 0.3, 0)
+	await _wait(20)
+	_check(p.has_key, "picked up the garrison's iron key in the barracks")
+	locked.use(p)
+	await _wait(60)
+	_check(locked.is_open, "cistern door opens with key")
+	var gate: Door = lv.doors[Vector2i(27, 20)]
+	_check(not gate.is_open, "beacon hall gate is shut")
+	for c in lv.get_children():
+		if c is Lever:
+			c.use(p)
+	await _wait(60)
+	_check(gate.is_open, "the lever atop the spire raises the beacon hall gate")
+	_check(g.total_secrets == 3, "level 3 has 3 secrets (found %d)" % g.total_secrets)
+	for z in [Vector2i(13, 38), Vector2i(7, 18), Vector2i(18, 10)]:
+		lv.doors[z].use(p)
+	await _wait(80)
+	for c in [Vector2i(10, 38), Vector2i(7, 15), Vector2i(14, 10)]:
+		p.global_position = lv.cell_center(c) + Vector3(0, 0.3, 0)
+		await _wait(15)
+	_check(g.secrets == 3, "all level 3 secrets counted (%d)" % g.secrets)
+	p.global_position = lv.cell_center(Vector2i(27, 6)) + Vector3(0, 0.3, 0)
+	await _wait(20)
+	_check(g.state == "won" and not g.has_next_level(), "the beacon portal ends the campaign")
+	g.advance()
+	_check(Game.level_index == 0 and Game.carry.is_empty(), "finishing the campaign starts over")
+	# the save still holds level 3 (the scene was not reloaded): a fresh launch resumes there
+	Game._save_loaded = false
+	Game._load_save()
+	_check(Game.level_index == 2 and Game.carry.get("has_bow", false), "a new launch resumes at the saved level")
+	Game.new_campaign()
+	_check(Game.level_index == 0 and not FileAccess.file_exists(SAVE), "new campaign wipes the save")
 
 
 ## Runs in the emptied cloister of level 2: the thornbow's fan of bolts and the bloater's burst.

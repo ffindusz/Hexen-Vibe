@@ -40,4 +40,26 @@ const LIST := [
 		},
 		"start": {"has_staff": true, "mana": 60},
 	},
+	{
+		"file": "res://levels/level3.txt",
+		"title": "THE HOLLOW SPIRE",
+		"subtitle": "Light the beacon that guards the chasm",
+		"end": "THE BEACON BURNS AGAIN",
+		"music": "music3",
+		"regions": [
+			{"cell": Vector2i(27, 40), "outdoor": true},
+			{"cell": Vector2i(27, 26), "ceil": 5.0, "tex": "ceil_stone"},
+			{"cell": Vector2i(9, 25), "ceil": 4.0, "tex": "ceil_wood"},
+			{"cell": Vector2i(40, 22), "ceil": 6.0, "tex": "ceil_stone"},
+			{"cell": Vector2i(48, 12), "ceil": 5.0, "tex": "ceil_stone"},
+			{"cell": Vector2i(39, 10), "ceil": 7.0, "tex": "ceil_stone"},
+			{"cell": Vector2i(44, 3), "ceil": 9.5, "tex": "ceil_stone"},
+			{"cell": Vector2i(27, 12), "ceil": 10.0, "tex": "ceil_stone"},
+		],
+		"env": {
+			"fog": Color(0.04, 0.08, 0.09), "fog_density": 0.03,
+			"ambient": Color(0.32, 0.42, 0.46), "moon": Color(0.55, 0.85, 0.9),
+		},
+		"start": {"has_staff": true, "mana": 80},
+	},
 ]

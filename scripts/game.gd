@@ -16,7 +16,7 @@ const SOUNDS := [
 	"swing", "hit", "hitwall", "cast", "explode", "ghoul_sight", "ghoul_pain", "ghoul_death",
 	"wisp_sight", "wisp_death", "warden_sight", "warden_death", "player_pain", "player_death",
 	"door", "pickup", "key", "lever", "portal", "ambient", "bow", "spider_sight", "spider_death",
-	"brute_sight", "brute_pain", "brute_death", "rock", "secret",
+	"brute_sight", "brute_pain", "brute_death", "rock", "secret", "bloater_sight", "bloater_death",
 ]
 
 var sounds := {}
@@ -108,14 +108,14 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	hud.show_title(info.title, info.subtitle)
 	if level_index == 0:
-		hud.message("WASD move - Mouse look - LMB attack - E use - 1/2 weapons", 6.0)
+		hud.message("WASD move - Mouse look - LMB attack - E use - 1/2/3 weapons", 6.0)
 
 
 func _setup_input() -> void:
 	var keys := {
 		"forward": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A], "right": [KEY_D],
 		"jump": [KEY_SPACE], "run": [KEY_SHIFT], "use": [KEY_E, KEY_F], "weapon1": [KEY_1],
-		"weapon2": [KEY_2], "restart": [KEY_R], "attack": [KEY_CTRL],
+		"weapon2": [KEY_2], "weapon3": [KEY_3], "restart": [KEY_R], "attack": [KEY_CTRL],
 	}
 	for action in keys:
 		if InputMap.has_action(action):
@@ -219,6 +219,7 @@ func _parse_args() -> void:
 		elif a == "--give":
 			player.has_key = true
 			player.has_staff = true
+			player.has_bow = true
 			player.mana = 200
 
 

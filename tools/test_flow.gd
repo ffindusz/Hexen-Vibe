@@ -139,6 +139,7 @@ func _level2(g1: Game) -> void:
 	print("level 2 enemies: ", counts)
 	_check(counts.size() == 6, "level 2 has every enemy type")
 	await _wait(2)
+	await _thornbow_and_bloater(g)
 	var locked: Door = lv.doors[Vector2i(36, 20)]
 	locked.use(p)
 	await _wait(5)
@@ -179,3 +180,55 @@ func _level2(g1: Game) -> void:
 	_check(Game.level_index == 0 and not FileAccess.file_exists(SAVE), "new campaign wipes the save")
 	var music_ok := g.music.playing and (g.music.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD
 	_check(music_ok and (g.music.stream as AudioStreamWAV).resource_path.ends_with("music2.wav"), "level 2 plays its own looping music")
+
+
+## Runs in the emptied cloister of level 2: the thornbow's fan of bolts and the bloater's burst.
+func _thornbow_and_bloater(g: Game) -> void:
+	var p := g.player
+	var lv := g.level
+	var start := p.global_position
+	p.give("bow")
+	_check(p.weapon == 2 and 2 in p.owned_weapons(), "picking up the thornbow wields it")
+	var mana := p.mana
+	p._start_attack()
+	await _wait(4)
+	var bolts := 0
+	for n in g.world.get_children():
+		if n is Projectile and n.kind == "thorn":
+			bolts += 1
+	_check(bolts == 3 and p.mana == mana - Player.BOW_COST, "a thornbow shot looses 3 bolts for %d mana (%d bolts)" % [Player.BOW_COST, bolts])
+	await _wait(50)
+	p._cycle(1)
+	_check(p.weapon == 0, "the mouse wheel cycles past the last weapon back to the mace")
+	_check(p.snapshot().get("has_bow", false), "the thornbow carries over between levels")
+
+	p.god = false
+	p.health = 100.0
+	var b := _spawn(lv, "bloater", start + Vector3(0, 0, -2.5))
+	var gh := _spawn(lv, "ghoul", start + Vector3(1.5, 0, -4.0))
+	await _wait(2)
+	b.set_physics_process(false)
+	gh.set_physics_process(false)
+	b.take_damage(999.0, p)
+	await _wait(25)
+	_check(b._burst_done, "a slain bloater bursts")
+	_check(p.health < 100.0, "the burst hurts the player nearby (health %d)" % p.health)
+	_check(gh.health < 60.0, "the burst hurts other monsters too (ghoul %d)" % gh.health)
+	p.god = true
+	p.health = 100.0
+	gh.queue_free()
+	var b2 := _spawn(lv, "bloater", start + Vector3(0, 0, -3.0))
+	for i in 200:
+		await physics_frame
+		if b2._burst_done:
+			break
+	_check(b2._burst_done and b2.state == Enemy.DEAD, "a bloater that reaches the player bursts by itself")
+	p.global_position = start
+
+
+func _spawn(lv: Level, kind: String, pos: Vector3) -> Enemy:
+	var e := Enemy.new()
+	e.kind = kind
+	lv.add_child(e)
+	e.global_position = pos
+	return e

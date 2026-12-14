@@ -1,6 +1,7 @@
 """Asset generator for 'Ashen Vigil'.
 
 Usage:  python tools/gen_assets.py <polyhaven_download_dir>
+        python tools/gen_assets.py music|bow|bloater ...   (only those parts)
 
 * Converts CC0 Poly Haven diffuse maps into small, palette-reduced retro textures.
 * Procedurally draws all sprites (enemies, weapons, pickups, effects) - original designs.
@@ -1069,6 +1070,147 @@ def gen_brute():
 
 
 # ----------------------------------------------------------------------------------------------
+# Thornbow - a repeating crossbow with a thorn-wood prod that throws three bolts at once
+# ----------------------------------------------------------------------------------------------
+THORNWOOD = (74, 52, 34, 255)
+THORNWOOD_L = (116, 84, 52, 255)
+THORN_G = (120, 255, 110, 255)
+
+
+def _prod(p, cx, cy, half, bend, col=THORNWOOD, wid=4.0):
+    """The bow limbs seen from behind: a shallow arc with thorns along it."""
+    pts = [(cx + half * k, cy + bend * (k * k)) for k in np.linspace(-1, 1, 9)]
+    p.limb(pts, wid, col)
+    for i, (x, y) in enumerate(pts[1:-1:2]):
+        p.poly([(x - 1.5, y - 1), (x + 1.5, y - 1), (x + (1 if i % 2 else -1) * 2, y - 6)], THORNWOOD_L)
+    return pts[0], pts[-1]
+
+
+def bow_frame(dx=0, dy=0, loaded=True, flash=0.0, pull=None):
+    p = Pen(160, 100)
+    nut = (88 + dx, 60 + dy)
+    # stock from the bottom right up to the prod
+    p.limb([(128 + dx, 112 + dy), (106 + dx, 80 + dy), (90 + dx, 48 + dy)], 11, THORNWOOD)
+    p.limb([(126 + dx, 110 + dy), (104 + dx, 79 + dy), (89 + dx, 49 + dy)], 4, THORNWOOD_L)
+    left, right = _prod(p, 88 + dx, 44 + dy, 40, 9 if loaded else 5)
+    string_mid = pull if pull else (nut if loaded else (88 + dx, 47 + dy))
+    p.limb([left, string_mid, right], 1.2, (210, 200, 170, 255))
+    if loaded:
+        for k in (-1, 0, 1):
+            tip = (88 + dx + k * 9, 30 + dy + abs(k) * 2)
+            p.limb([(nut[0] + k * 2, nut[1]), tip], 2.2, (96, 70, 40, 255))
+            p.ell(tip[0], tip[1], 1.8, 2.4, THORN_G)
+    if flash:
+        p.ell(88 + dx, 30 + dy, 22 * flash, 12 * flash, (150, 255, 120, 255))
+        p.ell(88 + dx, 30 + dy, 12 * flash, 7 * flash, (235, 255, 220, 255))
+    p.ell(88 + dx, 44 + dy, 5, 4, IRON)                       # iron lock where prod meets stock
+    p.limb([(hx + 28, 115) for hx in [112 + dx]] + [(110 + dx, 88 + dy)], 16, LEATHER)
+    fist(p, 110 + dx, 86 + dy)
+    if pull:                                                  # second hand drawing the string back
+        p.limb([(40, 115), (pull[0] - 6, pull[1] + 8)], 14, LEATHER)
+        fist(p, pull[0] - 4, pull[1] + 4, 0.8)
+    return finish(p.img, 160, 100, shade=False, seed=32)
+
+
+def gen_bow():
+    sheet([bow_frame(), bow_frame(dy=-6, loaded=False, flash=1.0), bow_frame(dx=-8, dy=14, loaded=False, pull=(74, 74))], "w_bow.png")
+    # pickup 32x24: the bow lying on its side
+    p = Pen(32, 24)
+    p.limb([(4, 15), (28, 13)], 2.6, THORNWOOD)
+    p.limb([(20, 2), (17, 13), (20, 22)], 2.0, THORNWOOD_L)
+    p.limb([(20, 2), (14, 13), (20, 22)], 0.6, (210, 200, 170, 255))
+    for y in (11, 13, 15):
+        p.limb([(14, y), (29, y - 1)], 0.8, (96, 70, 40, 255))
+    p.ell(29, 12, 1.4, 1.4, THORN_G)
+    finish(p.img, 32, 24, seed=44).save(os.path.join(SPR, "bow_pickup.png"))
+    # thorn bolt seen head-on, 2 spin frames
+    p = Pen(16, 16)
+    for a in range(0, 360, 120):
+        r = math.radians(a + 90)
+        p.limb([(8, 8), (8 + math.cos(r) * 6, 8 + math.sin(r) * 6)], 1.4, (60, 120, 40, 255))
+    p.ell(8, 8, 3, 3, THORNWOOD)
+    p.ell(8, 8, 1.8, 1.8, THORN_G)
+    b1 = finish(p.img, 16, 16, shade=False)
+    sheet([b1, b1.rotate(60)], "thorn.png")
+
+
+# ----------------------------------------------------------------------------------------------
+# Pyre Bloater (64x72) - a swollen corpse with fire glowing through split skin
+# ----------------------------------------------------------------------------------------------
+BLOAT = (150, 138, 112, 255)
+BLOAT_D = (102, 92, 74, 255)
+BLOAT_L = (190, 178, 146, 255)
+CRACK = (255, 150, 50, 255)
+CRACK_HOT = (255, 236, 160, 255)
+
+
+def bloater_pose(step=0, swell=0.0, eyes=True, arms_up=0.0):
+    p = Pen(64, 72)
+    g = 1.0 + swell * 0.18                                     # attack: it puffs up before bursting
+    for side in (-1, 1):
+        zf, lift = _walk_leg(step, side, 4)
+        p.limb([(32 + side * 8, 54, 0), (32 + side * 9, 62 - lift, zf * 0.6), (32 + side * 9, 69 - lift, zf)], 6, BLOAT_D)
+        p.ell(32 + side * 10, 70 - lift, 4, 2, BLOAT_D, z=zf + 1.5, rz=4.5)
+    p.ell(32, 42, 20 * g, 18 * g, BLOAT_D, z=0, rz=16 * g)
+    p.ell(31, 40, 18 * g, 16 * g, BLOAT, z=1, rz=15 * g)
+    p.ell(27, 34, 9 * g, 7 * g, BLOAT_L, z=6, rz=8)
+    # split seams glowing with fire (bright enough that finish() keeps them unshaded)
+    hot = CRACK_HOT if swell > 0.5 else CRACK
+    for (x0, y0, x1, y1, x2, y2) in [(22, 36, 28, 42, 25, 50), (38, 32, 35, 40, 40, 47), (30, 48, 34, 53, 31, 57)]:
+        p.limb([(x0 * g + 32 * (1 - g), y0, 13 * g), (x1 * g + 32 * (1 - g), y1, 15 * g), (x2 * g + 32 * (1 - g), y2, 13 * g)],
+               1.6 + swell * 1.6, hot)
+    for side in (-1, 1):
+        za = 3 * step * side
+        hand_y = 48 - arms_up * 20
+        p.limb([(32 + side * 17 * g, 30, 0), (32 + side * 22 * g, 40 - arms_up * 8, za + 2), (32 + side * 21 * g, hand_y, za + 4)], 4.5, BLOAT_D)
+        p.ell(32 + side * 21 * g, hand_y, 3, 3, BLOAT, z=za + 4, rz=3)
+    # small head sunk between the shoulders
+    p.ell(32, 22, 7, 6.5, BLOAT, z=3, rz=6)
+    p.ell(31, 20, 5, 3.5, BLOAT_L, z=5, rz=5)
+    for side in (-1, 1):
+        p.ell(32 + side * 3, 22, 1.8, 1.4, (30, 16, 10, 255), z=8.8, rz=0.6)
+        if eyes:
+            p.ell(32 + side * 3, 22, 1.1, 0.9, CRACK_HOT, z=9.2, rz=0.5)
+    p.ell(32, 26, 2.5, 1.2 + swell * 1.5, (60, 20, 10, 255), z=8.6, rz=1.0)
+    return p
+
+
+def gen_bloater():
+    # death: burst in fire, then the scattered remains
+    d1 = Pen(64, 72)
+    flames(d1, 32, 46, 30, 34, seed=150, n=11)
+    d1.ell(32, 44, 14, 12, CRACK_HOT)
+    d2 = Pen(64, 72)
+    flames(d2, 32, 62, 22, 14, seed=151, n=8)
+    for x, y, r in [(18, 64, 5), (44, 66, 6), (30, 68, 4), (52, 60, 3)]:
+        d2.ell(x, y, r, r * 0.7, BLOAT_D)
+    d3 = Pen(64, 72)
+    d3.ell(32, 69, 26, 3.5, (40, 24, 14, 255))
+    for x, y, r in [(16, 67, 5), (42, 68, 6), (30, 69, 4), (52, 67, 3)]:
+        d3.ell(x, y, r, r * 0.6, BLOAT_D)
+        d3.ell(x - 1, y - 1, r * 0.5, r * 0.3, BLOAT)
+    d3.ell(36, 66, 1.5, 1, CRACK)
+    deaths = [finish(d1.img, 64, 72, seed=152), finish(d2.img, 64, 72, seed=153), finish(d3.img, 64, 72, seed=154)]
+    _sheet8("bloater.png", 64, 72, [
+        (lambda: bloater_pose(1), None),
+        (lambda: bloater_pose(-1), None),
+        (lambda: bloater_pose(0, swell=0.6, arms_up=0.5), None),
+        (lambda: bloater_pose(0, swell=1.0, arms_up=1.0), None),
+        (lambda: bloater_pose(0, swell=0.3, eyes=False), ((255, 200, 160), 0.35)),
+    ], deaths, seed=150)
+
+
+def gen_sounds3():
+    rng = np.random.default_rng(91)
+    t = tt(1.2)
+    bubbles = sum(np.sin(2 * np.pi * rng.uniform(120, 260) * t) * env(np.maximum(t - s, 0), 0.005, 0.05) * (t > s)
+                  for s in rng.uniform(0, 1.0, 14))
+    save_wav("bloater_sight.wav", growl(1.2, 75, 55, 0.7) + bubbles * 0.35)
+    t = tt(0.9)
+    save_wav("bloater_death.wav", growl(0.9, 90, 40, 0.75) + lowpass(rng.normal(0, 1, len(t)), 0.2) * env(t, 0.01, 0.15) * 0.6)
+
+
+# ----------------------------------------------------------------------------------------------
 # Music - one slow, seamlessly looping dark piece per level (additive synthesis, no samples)
 # ----------------------------------------------------------------------------------------------
 def _midi(n):
@@ -1142,9 +1284,12 @@ def gen_music():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["music"]:
-        gen_music()
-        print("music generated")
+    SECTIONS = {"music": [gen_music], "bow": [gen_bow], "bloater": [gen_bloater, gen_sounds3]}
+    if sys.argv[1:] and all(a in SECTIONS for a in sys.argv[1:]):   # e.g. gen_assets.py bow bloater
+        for a in sys.argv[1:]:
+            for f in SECTIONS[a]:
+                f()
+        print("generated", " ".join(sys.argv[1:]))
         sys.exit()
     dl = sys.argv[1] if len(sys.argv) > 1 else None
     if dl:
@@ -1160,5 +1305,8 @@ if __name__ == "__main__":
     gen_extras()
     gen_sounds()
     gen_sounds2()
+    gen_bow()
+    gen_bloater()
+    gen_sounds3()
     gen_music()
     print("assets generated")

@@ -18,7 +18,7 @@ func _ready() -> void:
 	cs.position.y = 0.6
 	add_child(cs)
 	sprite = Sprite3D.new()
-	sprite.texture = load("res://assets/sprites/%s.png" % {"health": "health", "mana": "mana", "key": "key", "staff": "staff_pickup", "soulorb": "soulorb"}[kind])
+	sprite.texture = load("res://assets/sprites/%s.png" % {"health": "health", "mana": "mana", "key": "key", "staff": "staff_pickup", "soulorb": "soulorb", "bow": "bow_pickup"}[kind])
 	if kind == "soulorb":
 		sprite.hframes = 2
 	Level._sprite_defaults(sprite, 0.03, kind == "health")
@@ -27,7 +27,7 @@ func _ready() -> void:
 	add_child(sprite)
 	if kind != "health":
 		var l := OmniLight3D.new()
-		l.light_color = {"mana": Color(0.3, 0.5, 1.0), "key": Color(0.9, 0.9, 1.0), "staff": Color(1.0, 0.5, 0.2), "soulorb": Color(0.3, 1.0, 0.85)}[kind]
+		l.light_color = {"mana": Color(0.3, 0.5, 1.0), "key": Color(0.9, 0.9, 1.0), "staff": Color(1.0, 0.5, 0.2), "soulorb": Color(0.3, 1.0, 0.85), "bow": Color(0.5, 1.0, 0.35)}[kind]
 		l.light_energy = 0.8
 		l.omni_range = 3.0
 		l.position.y = 0.6
@@ -45,6 +45,6 @@ func _process(delta: float) -> void:
 
 func _on_body(body: Node) -> void:
 	if body is Player and not body.dead and body.give(kind):
-		Game.inst.play_sound("key" if kind in ["key", "staff", "soulorb"] else "pickup")
+		Game.inst.play_sound("key" if kind in ["key", "staff", "soulorb", "bow"] else "pickup")
 		Game.inst.hud.flash(Color(1.0, 0.85, 0.3, 0.25))
 		queue_free()

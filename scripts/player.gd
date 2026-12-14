@@ -1,6 +1,6 @@
 class_name Player
 extends Actor
-## The Warden of the Gate: a heavy melee fighter with an iron mace and an ember staff.
+## The Warden of the Gate: a heavy melee fighter with an iron mace, an ember staff and a thornbow.
 
 const WALK := 6.5
 const RUN := 10.0
@@ -10,6 +10,8 @@ const MAX_HEALTH := 100.0
 const MAX_OVERHEAL := 150.0
 const MAX_MANA := 200
 const STAFF_COST := 3
+const BOW_COST := 5
+const WEAPON_NAMES := ["IRON MACE", "EMBER STAFF", "THORNBOW"]
 
 var yaw := 0.0
 var pitch := 0.0
@@ -18,7 +20,8 @@ var cam: Camera3D
 var mana := 0
 var has_key := false
 var has_staff := false
-var weapon := 0          # 0 = mace, 1 = ember staff
+var has_bow := false
+var weapon := 0          # 0 = mace, 1 = ember staff, 2 = thornbow
 var attack_t := -1.0     # time since attack started, < 0 when idle
 var _hit_done := false
 var bob_t := 0.0
@@ -27,6 +30,7 @@ var frozen := false
 var god := false
 var _mace_tex: Texture2D
 var _staff_tex: Texture2D
+var _bow_tex: Texture2D
 
 
 func _ready() -> void:
@@ -52,6 +56,7 @@ func _ready() -> void:
 	head.add_child(cam)
 	_mace_tex = load("res://assets/sprites/w_mace.png")
 	_staff_tex = load("res://assets/sprites/w_staff.png")
+	_bow_tex = load("res://assets/sprites/w_bow.png")
 	_update_hud()
 
 
@@ -64,9 +69,27 @@ func handle_input(event: InputEvent) -> void:
 		_switch(0)
 	elif event.is_action_pressed("weapon2"):
 		_switch(1)
+	elif event.is_action_pressed("weapon3"):
+		_switch(2)
 	elif event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_switch(1 - weapon)
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_cycle(-1)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_cycle(1)
+
+
+func owned_weapons() -> Array[int]:
+	var w: Array[int] = [0]
+	if has_staff:
+		w.append(1)
+	if has_bow:
+		w.append(2)
+	return w
+
+
+func _cycle(step: int) -> void:
+	var w := owned_weapons()
+	_switch(w[posmod(w.find(weapon) + step, w.size())])
 
 
 ## Standard mouselook: yaw from horizontal motion, pitch from vertical, clamped just short of
@@ -87,6 +110,9 @@ func _switch(wp: int) -> void:
 		return
 	if wp == 1 and not has_staff:
 		Game.inst.hud.message("You have no staff yet.")
+		return
+	if wp == 2 and not has_bow:
+		Game.inst.hud.message("You have no thornbow yet.")
 		return
 	weapon = wp
 	_update_hud()
@@ -137,8 +163,8 @@ func _physics_process(delta: float) -> void:
 
 # ------------------------------------------------------------------------------- weapons
 func _start_attack() -> void:
-	if weapon == 1 and mana < STAFF_COST:
-		Game.inst.hud.message("Your staff's ember is spent. Find more mana.")
+	if weapon > 0 and mana < [0, STAFF_COST, BOW_COST][weapon]:
+		Game.inst.hud.message("Your %s is spent. Find more mana." % ["", "staff's ember", "thornbow"][weapon])
 		weapon = 0
 		_update_hud()
 		return
@@ -155,11 +181,17 @@ func _tick_attack() -> void:
 			_mace_hit()
 		if attack_t >= 0.55:
 			attack_t = -1.0
-	else:
+	elif weapon == 1:
 		if attack_t >= 0.06 and not _hit_done:
 			_hit_done = true
 			_cast()
 		if attack_t >= 0.42:
+			attack_t = -1.0
+	else:
+		if attack_t >= 0.05 and not _hit_done:
+			_hit_done = true
+			_shoot_bow()
+		if attack_t >= 0.7:
 			attack_t = -1.0
 
 
@@ -206,6 +238,18 @@ func _cast() -> void:
 	Projectile.fire(self, origin, fwd * 24.0, randf_range(20, 30), "fireball")
 
 
+## Thornbow: a fan of three thorn bolts, aimed where the camera looks.
+func _shoot_bow() -> void:
+	mana -= BOW_COST
+	_update_hud()
+	Game.inst.play_sound("bow", null, -2.0)
+	var fwd := -cam.global_transform.basis.z
+	var up := cam.global_transform.basis.y
+	var origin := cam.global_position + fwd * 0.5 - up * 0.2
+	for a in [-0.07, 0.0, 0.07]:
+		Projectile.fire(self, origin, fwd.rotated(up, a) * 34.0, randf_range(14, 20), "thorn")
+
+
 func _update_weapon_sprite(hspeed: float) -> void:
 	var frame := 0
 	if weapon == 0 and attack_t >= 0.0:
@@ -217,9 +261,11 @@ func _update_weapon_sprite(hspeed: float) -> void:
 			frame = 3
 	elif weapon == 1 and attack_t >= 0.0:
 		frame = 1 if attack_t < 0.18 else (2 if attack_t < 0.32 else 0)
+	elif weapon == 2 and attack_t >= 0.0:
+		frame = 1 if attack_t < 0.15 else (2 if attack_t < 0.55 else 0)
 	var amt := clampf(hspeed / WALK, 0, 1) if attack_t < 0.0 else 0.0
 	var bob := Vector2(cos(bob_t * 0.5) * 14.0, absf(sin(bob_t * 0.5)) * 10.0) * amt
-	Game.inst.hud.set_weapon(_mace_tex if weapon == 0 else _staff_tex, frame, bob)
+	Game.inst.hud.set_weapon([_mace_tex, _staff_tex, _bow_tex][weapon], frame, bob)
 
 
 # ------------------------------------------------------------------------------- interaction
@@ -283,23 +329,32 @@ func give(kind: String) -> bool:
 			weapon = 1
 			attack_t = -1.0
 			Game.inst.hud.message("EMBER STAFF! Press 2 to wield it, 1 for the mace.")
+		"bow":
+			has_bow = true
+			mana = maxi(mana, 40)
+			weapon = 2
+			attack_t = -1.0
+			Game.inst.hud.message("THORNBOW! Press 3 to wield it: three bolts a shot, 5 mana.")
 	_update_hud()
 	return true
 
 
 ## What carries over to the next level (the key does not: every level has its own lock).
 func snapshot() -> Dictionary:
-	return {"health": health, "mana": mana, "has_staff": has_staff, "weapon": weapon}
+	return {"health": health, "mana": mana, "has_staff": has_staff, "has_bow": has_bow, "weapon": weapon}
 
 
 func restore(d: Dictionary) -> void:
 	health = d.get("health", health)
 	mana = d.get("mana", mana)
 	has_staff = d.get("has_staff", has_staff)
-	weapon = d.get("weapon", 1 if has_staff else 0)
+	has_bow = d.get("has_bow", has_bow)
+	weapon = d.get("weapon", 2 if has_bow else (1 if has_staff else 0))
+	if not weapon in owned_weapons():
+		weapon = 0
 	_update_hud()
 
 
 func _update_hud() -> void:
 	if Game.inst and Game.inst.hud:
-		Game.inst.hud.set_stats(int(ceil(health)), mana, has_key, ["IRON MACE", "EMBER STAFF"][weapon])
+		Game.inst.hud.set_stats(int(ceil(health)), mana, has_key, WEAPON_NAMES[weapon])

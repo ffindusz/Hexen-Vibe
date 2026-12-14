@@ -350,14 +350,14 @@ func _spawn_entity(e: String, c: Vector2i) -> void:
 	match e:
 		"P":
 			player_spawn = pos + Vector3(0, 0.1, 0)
-		"g", "w", "r", "a", "s", "o":
+		"g", "w", "r", "a", "s", "o", "p":
 			var en := Enemy.new()
-			en.kind = {"g": "ghoul", "w": "wisp", "r": "warden", "a": "archer", "s": "spider", "o": "brute"}[e]
+			en.kind = {"g": "ghoul", "w": "wisp", "r": "warden", "a": "archer", "s": "spider", "o": "brute", "p": "bloater"}[e]
 			add_child(en)
 			en.global_position = pos + Vector3(0, 0.05, 0)
-		"h", "m", "k", "S", "O":
+		"h", "m", "k", "S", "O", "C":
 			var p := Pickup.new()
-			p.kind = {"h": "health", "m": "mana", "k": "key", "S": "staff", "O": "soulorb"}[e]
+			p.kind = {"h": "health", "m": "mana", "k": "key", "S": "staff", "O": "soulorb", "C": "bow"}[e]
 			add_child(p)
 			p.global_position = pos
 		"t":

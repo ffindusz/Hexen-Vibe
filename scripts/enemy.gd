@@ -8,6 +8,7 @@ enum { IDLE, CHASE, ATTACK, PAIN, DEAD }
 
 ## melee: can hit when closer than "range".  proj: ranged projectile kind ("" = none).
 ## keep: ranged-only monsters back off when nearer than this.  lunge: pounces at the player.
+## burst: explodes on death or when its melee attack lands, hurting everything around (monsters too).
 const TYPES := {
 	"ghoul": {
 		"tex": "ghoul", "px": 0.03, "hp": 60.0, "speed": 3.8, "melee": true, "range": 1.9,
@@ -43,6 +44,12 @@ const TYPES := {
 		"dmg": Vector2(25, 38), "atk_time": 1.2, "hit_at": 0.7, "radius": 0.85, "height": 2.9,
 		"sight": "brute_sight", "pain": "brute_pain", "death": "brute_death", "pain_chance": 0.12, "heavy": true,
 	},
+	"bloater": {
+		"tex": "bloater", "px": 0.03, "hp": 70.0, "speed": 2.1, "melee": true, "range": 1.9,
+		"dmg": Vector2(0, 0), "atk_time": 0.9, "hit_at": 0.55, "radius": 0.6, "height": 1.9,
+		"sight": "bloater_sight", "pain": "ghoul_pain", "death": "bloater_death", "pain_chance": 0.35,
+		"burst": {"radius": 3.5, "dmg": 48.0},
+	},
 }
 
 var kind := "ghoul"
@@ -61,6 +68,7 @@ var _hover_phase := 0.0
 var anim := 0              # column in the sheet
 var facing := 0.0          # yaw the monster looks along: forward = (sin, 0, cos)
 var _sees_now := false
+var _burst_done := false
 
 
 func _ready() -> void:
@@ -223,6 +231,9 @@ func _begin_attack(melee: bool) -> void:
 
 
 func _do_attack(player: Player, dist: float) -> void:
+	if _attack_melee and cfg.has("burst"):
+		_die()  # it bursts on the spot
+		return
 	if _attack_melee:
 		Game.inst.play_sound("swing", global_position, -6.0)
 		if dist < cfg.range + 0.6 and _sees(player):
@@ -265,7 +276,32 @@ func _die() -> void:
 	collision_mask = 1
 	Game.inst.play_sound(cfg.death, global_position)
 	Game.inst.on_enemy_killed()
+	if cfg.has("burst"):
+		get_tree().create_timer(0.12, false).timeout.connect(_burst)  # a beat later, so chains ripple
 	if cfg.get("fly", false):
 		cfg = cfg.duplicate()
 		cfg.fly = false
 		Effect.spawn("explosion", global_position + Vector3(0, 1.0, 0), 3, 1.2, 10.0)
+
+
+## Radial fire damage with falloff; walls block it. Hurts the player and other monsters alike.
+func _burst() -> void:
+	if _burst_done or not is_inside_tree():
+		return
+	_burst_done = true
+	var b: Dictionary = cfg.burst
+	var center := global_position + Vector3(0, 1.0, 0)
+	Game.inst.play_sound("explode", center, 2.0)
+	Effect.spawn("explosion", center, 3, 3.2, 10.0)
+	var lv := Game.inst.level
+	var targets: Array = get_tree().get_nodes_in_group("enemies")
+	targets.append(Game.inst.player)
+	for t in targets:
+		if t == self:
+			continue
+		var tc: Vector3 = t.global_position + Vector3(0, 0.9, 0)
+		var d := center.distance_to(tc)
+		if d > b.radius or not lv.has_los(center, tc):
+			continue
+		var push := (tc - center).normalized() * 7.0
+		t.take_damage(b.dmg * (1.0 - 0.6 * d / b.radius), self, Vector3(push.x, 2.0, push.z))

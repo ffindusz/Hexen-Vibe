@@ -15,7 +15,7 @@ Godot_v4.7-stable_win64.exe --path .
 | Look | Mouse (full free-look, ±89°) |
 | Attack | Left mouse / Ctrl |
 | Use (doors, lever) | E |
-| Iron Mace / Ember Staff | 1 / 2 (or mouse wheel) |
+| Iron Mace / Ember Staff / Thornbow | 1 / 2 / 3 (or mouse wheel) |
 | Restart | R |
 | Pause menu (sensitivity, invert Y, FOV, music volume, new campaign) | Esc |
 
@@ -24,8 +24,15 @@ Progress is saved to `user://save.cfg` whenever you enter a level: launching the
 with what you carried into it. **New campaign** in the pause menu wipes it and starts from level 1.
 
 ## The levels
-Health, mana and the Ember Staff carry over from one level to the next; each level has its own Iron Key.
+Health, mana and the weapons you have found carry over from one level to the next; each level has its own Iron Key.
 Dying or pressing R restarts the current level with what you had when you entered it.
+
+### Weapons
+| Weapon | |
+|---|---|
+| Iron Mace | heavy melee swing, no ammo |
+| Ember Staff | fireball, 3 mana |
+| Thornbow | a fan of three thorn bolts, 5 mana; found in level 3 |
 
 ### 1. The Ashgate
 Courtyard → Great Hall → Flooded Crypt (Iron Key) → Chapel of Embers (lever) → Sanctum of the Gate (exit portal).
@@ -38,6 +45,7 @@ Courtyard → Great Hall → Flooded Crypt (Iron Key) → Chapel of Embers (leve
 | Bone Archer | skeleton bowman, backs off and shoots arrows |
 | Ashspinner | small, very fast spider that pounces; comes in packs |
 | Gloom Brute | mini-boss guarding the exit: heavy club up close, hurls boulders from range |
+| Pyre Bloater | slow, swollen corpse; bursts in fire when killed or when it reaches you, hurting everything nearby, other monsters included (level 3) |
 
 ### 2. The Cinder Abbey
 Cloister Garth → Nave → Scriptorium (Iron Key) → Flooded Undercroft (lever) → Bell Sanctum (exit portal, guarded by a Gloom Brute).

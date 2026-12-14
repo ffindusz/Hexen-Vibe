@@ -6,6 +6,7 @@ const KINDS := {
 	"fireball": {"light": Color(1.0, 0.55, 0.2), "fx": "explosion", "snd": "explode", "px": 0.04, "glow": true},
 	"wispbolt": {"light": Color(0.7, 0.3, 1.0), "fx": "explosion", "snd": "explode", "px": 0.04, "glow": true},
 	"arrow": {"fx": "dust", "snd": "hitwall", "px": 0.022},
+	"thorn": {"fx": "dust", "snd": "hitwall", "px": 0.018, "light": Color(0.5, 1.0, 0.35)},
 	"rock": {"fx": "dust", "snd": "rock", "px": 0.05, "grav": 9.0, "radius": 0.3},
 }
 
